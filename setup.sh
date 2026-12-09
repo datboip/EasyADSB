@@ -824,6 +824,8 @@ JSEOF
                 else
                     docker compose up -d
                 fi
+                # dashboard.html is a single-file mount, so restart to serve the new copy
+                docker compose restart dashboard > /dev/null 2>&1
                 echo ""
                 echo "✓ Update complete!"
                 MY_IP=$(hostname -I | awk '{print $1}')
@@ -1263,6 +1265,8 @@ JSEOF
                 echo "Restarting services..."
                 docker compose pull
                 docker compose up -d
+                # dashboard.html is a single-file mount, so restart to serve the new copy
+                docker compose restart dashboard > /dev/null 2>&1
                 echo ""
                 echo "✓ Update complete!"
                 echo "  Dashboard: http://$(hostname -I | awk '{print $1}'):8081"
@@ -2118,7 +2122,7 @@ RADARBOX_KEY=$RADARBOX_KEY
 RADARBOX_SERIAL=$RADARBOX_SERIAL
 PIAWARE_FEEDER_ID=$PIAWARE_FEEDER_ID
 
-ULTRAFEEDER_CONFIG=adsb,feed.flightradar24.com,30004,beast_reduce_plus_out,uuid=${FR24KEY};adsb,feed.adsbexchange.com,30004,beast_reduce_plus_out,uuid=${ADSBX_UUID};adsb,in.adsb.lol,30004,beast_reduce_plus_out;adsb,feed.adsb.fi,30004,beast_reduce_plus_out;adsb,feed.planespotters.net,30004,beast_reduce_plus_out;adsb,feed.theairtraffic.com,30004,beast_reduce_plus_out;mlat,feed.adsbexchange.com,31090,39008,uuid=${ADSBX_UUID};mlat,in.adsb.lol,31090,39008,uuid=${MULTIFEEDER_UUID};mlat,feed.adsb.fi,31090,39008;mlat,mlat.planespotters.net,31090,39008;mlat,feed.theairtraffic.com,31090
+ULTRAFEEDER_CONFIG=adsb,feed.adsbexchange.com,30004,beast_reduce_plus_out,uuid=${ADSBX_UUID};adsb,in.adsb.lol,30004,beast_reduce_plus_out;adsb,feed.adsb.fi,30004,beast_reduce_plus_out;adsb,feed.planespotters.net,30004,beast_reduce_plus_out;adsb,feed.theairtraffic.com,30004,beast_reduce_plus_out;mlat,feed.adsbexchange.com,31090,39008,uuid=${ADSBX_UUID};mlat,in.adsb.lol,31090,39008,uuid=${MULTIFEEDER_UUID};mlat,feed.adsb.fi,31090,39008;mlat,mlat.planespotters.net,31090,39008;mlat,feed.theairtraffic.com,31090
 
 # Port Configuration
 DASHBOARD_PORT=$DASHBOARD_PORT
