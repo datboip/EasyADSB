@@ -5,6 +5,31 @@ All notable changes to EasyADSB will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.4.4] - 2026-12-09
+
+### Added
+
+- **TheAirTraffic feed**: EasyADSB now feeds [TheAirTraffic](https://theairtraffic.com) (ADS-B + MLAT) through ultrafeeder, with its own card on the dashboard. Check your connection at https://theairtraffic.com/myip. *Contributed by [@Jxck-S](https://github.com/Jxck-S) in [#2](https://github.com/datboip/EasyADSB/pull/2)*
+
+### Fixed
+
+- **Map zoom** moves in smaller steps (buttons, keyboard and scroll wheel) for finer control
+- **History trails** now get the same glitch filtering as live trails, so bad GPS jumps no longer draw spikes when you open a flight
+- **Heatmap button** label resets even if loading the heatmap fails
+- **FlightRadar24 log spam**: removed a leftover FR24 entry from the ultrafeeder config that could never connect. FR24 is fed by the fr24feed container, which is unchanged
+- **Dashboard after updating**: the update option in setup.sh now restarts the dashboard, so the new version shows up without a reboot
+- **Container logs** are capped at 10 MB x 3 files per container, so they no longer grow forever on the SD card
+
+### Upgrading from 1.4.3
+
+Existing installs keep their current `.env`, so two lines need adding by hand to start feeding TheAirTraffic. Append these to the end of the `ULTRAFEEDER_CONFIG=` line in `.env`:
+
+```
+;adsb,feed.theairtraffic.com,30004,beast_reduce_plus_out;mlat,feed.theairtraffic.com,31090
+```
+
+Optional: remove `adsb,feed.flightradar24.com,30004,beast_reduce_plus_out,uuid=...;` from the same line to stop the FR24 log spam. Then run `docker compose up -d`.
+
 ## [1.4.3] - 2026-09-05
 
 ### Fixed

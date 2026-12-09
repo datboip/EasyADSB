@@ -87,6 +87,12 @@ Live indicators for all seven services. Collapsible cards, direct links to your 
 
 ## What's New
 
+### v1.4.4 - TheAirTraffic Feed, Map and Log Fixes
+- New feed: TheAirTraffic (ADS-B + MLAT), thanks to @Jxck-S
+- Finer map zoom, cleaner history trails
+- FR24 log spam removed, container logs capped in size
+- Dashboard refreshes properly after updates
+
 ### v1.4.3 - Map Fixes, Trail Smoothing, Hostname Access
 - Map tiles fixed (CARTO dropped free access, switched to Esri, no API key needed)
 - Trail gap detection & speed-glitch filtering
