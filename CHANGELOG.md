@@ -28,7 +28,7 @@ Existing installs keep their current `.env`, so two lines need adding by hand to
 ;adsb,feed.theairtraffic.com,30004,beast_reduce_plus_out;mlat,feed.theairtraffic.com,31090
 ```
 
-Optional: remove `adsb,feed.flightradar24.com,30004,beast_reduce_plus_out,uuid=...;` from the same line to stop the FR24 log spam. Then run `docker compose up -d`.
+Optional: remove `adsb,feed.flightradar24.com,30004,beast_reduce_plus_out,uuid=...;` from the same line to stop the FR24 log spam. Then run `docker compose up -d` and `docker compose restart dashboard` (or just reboot the Pi) so the new dashboard shows up.
 
 ## [1.4.3] - 2026-09-05
 
