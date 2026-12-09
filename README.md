@@ -87,19 +87,16 @@ Live indicators for all seven services. Collapsible cards, direct links to your 
 
 ## What's New
 
-### v1.4.1 — Replay & Live Loop
-- Weather-radar style live loop mode
-- Time range presets (1h/3h/6h)
-- KML export for Google Earth
-- Privacy toggle (hide receiver location)
-- Incremental data polling for live updates
+### v1.4.3 - Map Fixes, Trail Smoothing, Hostname Access
+- Map tiles fixed (CARTO dropped free access, switched to Esri, no API key needed)
+- Trail gap detection & speed-glitch filtering
+- Dashboard reachable by hostname, not just IP
+- Fixed false "update available" notice
 
-### v1.3.x — Trails, Heatmap, Achievements
-- Aircraft trails with altitude coloring
-- Position density heatmap overlay
-- 74+ achievements with 8 categories
-- One-click backup service
-- Performance optimizations for large databases
+### v1.4.2 - Performance Fixes, Live Dwell, UI Polish
+- Instant dashboard stats, fixed calendar cache
+- Real-time live dwell aircraft
+- Redesigned scrubber, other UI polish
 
 See [CHANGELOG.md](CHANGELOG.md) for full history.
 
