@@ -7221,7 +7221,10 @@
                 center: defaultCenter,
                 zoom: 9,
                 zoomControl: true,
-                attributionControl: true
+                attributionControl: true,
+                zoomSnap: 0.25,          // allow quarter-level zoom steps instead of whole levels
+                zoomDelta: 0.5,          // +/- buttons and keyboard zoom move half a level at a time
+                wheelPxPerZoomLevel: 120 // scroll wheel needs more movement per zoom level (finer control)
             });
 
             // Set compact attribution
@@ -7506,7 +7509,7 @@
 
                         // Always initialize position tracking with altitude (even when trails hidden)
                         const initAlt = ac.alt_baro || ac.alt_geom || 0;
-                        aircraftPositions[icao] = [[pos[0], pos[1], initAlt]];
+                        aircraftPositions[icao] = [[pos[0], pos[1], initAlt, Date.now() / 1000]];
 
                         // Fetch historical trail data into aircraftPositions
                         fetchTrailForAircraft(icao).then(positions => {
@@ -7646,7 +7649,15 @@
                 // Get the most recent flight's positions with altitude
                 if (data.flights && data.flights.length > 0) {
                     const latestFlight = data.flights[data.flights.length - 1];
-                    return latestFlight.map(p => [p.lat, p.lon, p.alt || 0]);
+                    // Filter glitch points the same way live updates are (ts is "YYYY-MM-DD HH:MM:SS" UTC)
+                    const filtered = [];
+                    for (const p of latestFlight) {
+                        const ts = new Date(p.ts.replace(' ', 'T') + 'Z').getTime() / 1000;
+                        const prev = filtered[filtered.length - 1];
+                        if (prev && !isTrailPointPlausible(prev, p.lat, p.lon, ts)) continue;
+                        filtered.push([p.lat, p.lon, p.alt || 0, ts]);
+                    }
+                    return filtered;
                 }
                 return null;
             } catch (e) {
@@ -7822,7 +7833,8 @@
                 }
             } catch (e) {
                 console.error('Heatmap error:', e);
-                document.getElementById('btn-heatmap').textContent = 'Heatmap';
+            } finally {
+                btn.textContent = 'Heatmap';
             }
         }
 
@@ -8336,7 +8348,10 @@
                 center: [39.8, -98.5],
                 zoom: 9,
                 zoomControl: true,
-                attributionControl: true
+                attributionControl: true,
+                zoomSnap: 0.25,
+                zoomDelta: 0.5,
+                wheelPxPerZoomLevel: 120
             });
             replayMap.attributionControl.setPrefix('EasyADSB Replay');
             L.layerGroup([
