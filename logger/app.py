@@ -33,6 +33,7 @@ import io
 import time
 import sqlite3
 import threading
+import signal
 import logging
 import subprocess
 from datetime import datetime, timedelta
@@ -56,6 +57,13 @@ ULTRAFEEDER_HOST = os.getenv('ULTRAFEEDER_HOST', 'ultrafeeder')
 ULTRAFEEDER_PORT = os.getenv('ULTRAFEEDER_PORT', '8080')
 LOG_INTERVAL = int(os.getenv('LOG_INTERVAL', '10'))
 LOG_RETENTION_DAYS = int(os.getenv('LOG_RETENTION_DAYS', '14'))
+
+# Positions are kept in memory and written together every FLUSH_INTERVAL
+# seconds. A few large writes wear an SD card far less than many small ones.
+FLUSH_INTERVAL = int(os.getenv('LOG_FLUSH_INTERVAL', '30'))
+# An aircraft that has not moved is saved again at most this often, so it
+# still shows up in every 30 second replay frame.
+UNCHANGED_INTERVAL = 30
 DB_PATH = os.getenv('DB_PATH', '/data/flights.db')
 CONFIG_PATH = os.getenv('CONFIG_PATH', '/data/config.json')
 USER_CONFIG_PATH = os.getenv('USER_CONFIG_PATH', '/data/user-config.json')
@@ -66,6 +74,13 @@ logger_running = True
 last_poll_time = None
 last_poll_count = 0
 total_logged = 0
+
+# Waiting to be written: list of (rows, summary_data, timestamp), one per poll
+pending_polls = []
+pending_lock = threading.Lock()
+last_flush = time.monotonic()
+# icao -> ((lat, lon, altitude), monotonic time it was last saved)
+last_saved = {}
 
 # Dashboard caches (updated by background thread every 60 seconds)
 achievements_cache = {'data': None, 'last_updated': None}
@@ -1337,7 +1352,7 @@ def backfill_summary_tables():
     log.info(f"  - {days_active:,} days active")
 
 
-def update_summary_tables_incremental(aircraft_data, timestamp):
+def update_summary_tables_incremental(aircraft_data, timestamp, conn=None):
     """
     Incrementally update summary tables with new aircraft data.
     Called after each poll to keep summaries current without full rescans.
@@ -1349,7 +1364,10 @@ def update_summary_tables_incremental(aircraft_data, timestamp):
     if not aircraft_data:
         return
 
-    conn = get_db()
+    # When the caller passes a connection it also owns the commit
+    own_conn = conn is None
+    if own_conn:
+        conn = get_db()
     cursor = conn.cursor()
 
     today = timestamp[:10]  # YYYY-MM-DD
@@ -1604,22 +1622,30 @@ def update_summary_tables_incremental(aircraft_data, timestamp):
         if stats['first_log'] is None:
             cursor.execute('UPDATE stats_summary SET first_log = ? WHERE id = 1', (timestamp,))
 
-    conn.commit()
-    conn.close()
+    if own_conn:
+        conn.commit()
+        conn.close()
+
+
+POSITION_COLUMNS = (
+    'timestamp', 'icao', 'callsign', 'lat', 'lon', 'altitude', 'speed', 'track', 'vert_rate',
+    'squawk', 'category', 'aircraft_type', 'rssi',
+    'alt_geom', 'mach', 'roll', 'nav_modes', 'nic', 'nac_p', 'db_flags', 'emergency', 'on_ground'
+)
+INSERT_POSITION_SQL = 'INSERT INTO positions ({}) VALUES ({})'.format(
+    ', '.join(POSITION_COLUMNS), ', '.join('?' * len(POSITION_COLUMNS)))
 
 
 def save_aircraft(aircraft_list):
-    """Save aircraft positions to database."""
-    global total_logged
-
+    """Queue aircraft positions. They are written to disk by flush_pending()."""
     if not aircraft_list:
         return 0
 
-    conn = get_db()
-    cursor = conn.cursor()
-
-    count = 0
+    # Same format as SQLite CURRENT_TIMESTAMP (UTC), which the queries expect
+    row_time = datetime.utcnow().strftime('%Y-%m-%d %H:%M:%S')
     timestamp = datetime.now().isoformat()
+    now_mono = time.monotonic()
+    rows = []
     aircraft_data = []  # Collect data for summary update
 
     for ac in aircraft_list:
@@ -1634,6 +1660,14 @@ def save_aircraft(aircraft_list):
         if altitude == 'ground':
             altitude = 0
 
+        # Skip a repeat of the last saved position (parked aircraft, or no
+        # new position since the last poll), but save it now and then
+        where = (ac.get('lat'), ac.get('lon'), altitude)
+        prev = last_saved.get(icao)
+        if prev and prev[0] == where and now_mono - prev[1] < UNCHANGED_INTERVAL:
+            continue
+        last_saved[icao] = (where, now_mono)
+
         # Convert nav_modes array to JSON string if present
         nav_modes = None
         if ac.get('nav_modes'):
@@ -1644,14 +1678,8 @@ def save_aircraft(aircraft_list):
         if emergency == 'none':
             emergency = None
 
-        cursor.execute('''
-            INSERT INTO positions (
-                icao, callsign, lat, lon, altitude, speed, track, vert_rate,
-                squawk, category, aircraft_type, rssi,
-                alt_geom, mach, roll, nav_modes, nic, nac_p, db_flags, emergency, on_ground
-            )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-        ''', (
+        rows.append((
+            row_time,
             icao,
             callsign,
             ac.get('lat'),
@@ -1664,7 +1692,6 @@ def save_aircraft(aircraft_list):
             ac.get('category'),
             ac.get('t'),
             ac.get('rssi'),
-            # New fields
             ac.get('alt_geom'),
             ac.get('mach'),
             ac.get('roll'),
@@ -1675,7 +1702,6 @@ def save_aircraft(aircraft_list):
             emergency,
             1 if ac.get('alt_baro') == 'ground' else 0
         ))
-        count += 1
 
         # Collect data for summary update
         aircraft_data.append({
@@ -1689,15 +1715,56 @@ def save_aircraft(aircraft_list):
             'squawk': ac.get('squawk')
         })
 
-    conn.commit()
-    conn.close()
+    if rows:
+        with pending_lock:
+            pending_polls.append((rows, aircraft_data, timestamp))
 
-    # Update summary tables incrementally
-    if aircraft_data:
-        try:
-            update_summary_tables_incremental(aircraft_data, timestamp)
-        except Exception as e:
-            log.warning(f"Summary update error (non-fatal): {e}")
+    return len(rows)
+
+
+def flush_pending():
+    """Write all queued positions and summary updates in one transaction."""
+    global total_logged, last_flush
+
+    with pending_lock:
+        polls = pending_polls[:]
+        pending_polls.clear()
+        last_flush = time.monotonic()
+
+        # Forget aircraft that have not been saved for a while
+        cutoff = last_flush - 600
+        for icao in [k for k, v in last_saved.items() if v[1] < cutoff]:
+            del last_saved[icao]
+
+    if not polls:
+        return 0
+
+    conn = get_db()
+    cursor = conn.cursor()
+    count = 0
+    try:
+        for rows, _, _ in polls:
+            cursor.executemany(INSERT_POSITION_SQL, rows)
+            count += len(rows)
+
+        for _, aircraft_data, timestamp in polls:
+            # A failed summary update should not lose the positions
+            cursor.execute('SAVEPOINT summary')
+            try:
+                update_summary_tables_incremental(aircraft_data, timestamp, conn=conn)
+                cursor.execute('RELEASE summary')
+            except Exception as e:
+                cursor.execute('ROLLBACK TO summary')
+                cursor.execute('RELEASE summary')
+                log.warning(f"Summary update error (non-fatal): {e}")
+
+        conn.commit()
+    except Exception as e:
+        conn.rollback()
+        log.error(f"Could not write {count} positions: {e}")
+        count = 0
+    finally:
+        conn.close()
 
     total_logged += count
     return count
@@ -1838,9 +1905,11 @@ def logger_loop():
             
             last_poll_time = datetime.now().isoformat()
             last_poll_count = count
-            
-            if count > 0:
-                log.debug(f"Logged {count} aircraft positions")
+
+            if time.monotonic() - last_flush >= FLUSH_INTERVAL:
+                written = flush_pending()
+                if written > 0:
+                    log.debug(f"Wrote {written} aircraft positions")
             
             # Cleanup old records every hour (360 polls at 10s interval)
             cleanup_counter += 1
@@ -1855,7 +1924,8 @@ def logger_loop():
                 storage_check_counter = 0
         
         time.sleep(LOG_INTERVAL)
-    
+
+    flush_pending()
     log.info("Logger stopped")
 
 # ══════════════════════════════════════════════════════════════════════════════
@@ -2038,7 +2108,10 @@ def api_clear():
     global total_logged
     if request.method == 'OPTIONS':
         return '', 204
-    
+
+    with pending_lock:
+        pending_polls.clear()
+
     conn = get_db()
     cursor = conn.cursor()
     cursor.execute('DELETE FROM positions')
@@ -5147,6 +5220,13 @@ if __name__ == '__main__':
 
     # Run initial cleanup
     cleanup_old_records()
+
+    # docker stop sends SIGTERM: write queued positions before exiting
+    def handle_stop(signum, frame):
+        log.info("Stopping, writing queued positions")
+        flush_pending()
+        sys.exit(0)
+    signal.signal(signal.SIGTERM, handle_stop)
     
     # Start Flask server
     log.info("Starting API server on port 5000")
