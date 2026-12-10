@@ -69,6 +69,11 @@ services:
       - ./dashboard.html:/usr/share/nginx/html/index.html:ro
       - ./dashboard-config.js:/usr/share/nginx/html/dashboard-config.js:ro
       - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./feed-status.sh:/feed-status.sh:ro
+      - radarbox-logs:/rblog:ro
+    tmpfs:
+      - /run/feed-status:size=1M
+    command: ["sh", "-c", "sh /feed-status.sh & exec nginx -g 'daemon off;'"]
     depends_on:
       - ultrafeeder
 
@@ -109,6 +114,11 @@ services:
       - BEASTHOST=ultrafeeder
       - BEASTPORT=30005
       - RBFEEDER_TIMEOUT=300
+    tmpfs:
+      - /run:exec,size=64M
+    volumes:
+      # Logs stay in RAM. Shared with the dashboard for the RadarBox status badge.
+      - radarbox-logs:/var/log
       
   piaware:
     logging: *default-logging
@@ -125,6 +135,9 @@ services:
       - ALT=${FEEDER_ALT_M}
       - FEEDER_ID=${PIAWARE_FEEDER_ID}
       - TZ=${FEEDER_TZ}
+    tmpfs:
+      - /run:exec,size=64M
+      - /var/log:size=32M
   
   flightradar24:
     logging: *default-logging
@@ -153,3 +166,10 @@ services:
       - ./dashboard-config.js:/config/dashboard-config.js:ro
       - /opt/adsb:/data:ro
       - ./backups:/backups
+
+volumes:
+  radarbox-logs:
+    driver_opts:
+      type: tmpfs
+      device: tmpfs
+      o: "size=32m"

@@ -3761,10 +3761,9 @@
                 window.lastStatsUpdate = Date.now();
                 document.getElementById('stats-update-time').textContent = seconds < 2 ? 'Just now' : `Updated ${seconds}s ago`;
                 
-                // Update feed status - if we're getting data, feeds are working
-                if (aircraftCount > 0) {
-                    updateFeedStatus('online');
-                }
+                // Data is coming in. No aircraft is normal at night, so say so
+                // instead of leaving the badge on "Checking..."
+                updateFeedStatus(aircraftCount > 0 ? 'online' : 'quiet');
 
                 // Update collapsed summary for Quick Stats
                 const quickStatsSummary = document.getElementById('quick-stats-summary');
@@ -3808,16 +3807,43 @@
             }
         }
 
-        // Local data only tells us the receiver and RadarBox input are working.
-        // The other feeds are checked one by one in checkFeeds().
+        // Local data only tells us the receiver is working.
+        // The feeds are checked one by one in checkFeeds().
+        let radarboxStatusKnown = false;
         function updateFeedStatus(status) {
             if (status === 'online') {
                 setFeedState('map', 'online', 'Active');
-                setFeedState('radarbox', 'neutral', 'Running');
+                if (!radarboxStatusKnown) setFeedState('radarbox', 'neutral', 'Running');
+            } else if (status === 'quiet') {
+                setFeedState('map', 'neutral', 'No aircraft');
+                if (!radarboxStatusKnown) setFeedState('radarbox', 'neutral', 'Running');
             } else {
                 setFeedState('map', 'offline', 'No data');
-                setFeedState('radarbox', 'offline', 'No data');
+                if (!radarboxStatusKnown) setFeedState('radarbox', 'offline', 'No data');
             }
+        }
+
+        // RadarBox status comes from its log, summed up by feed-status.sh.
+        // Installs without that file keep the plain "Running" badge.
+        const RB_TITLE_LIVE = 'Based on what RadarBox reports sending in its log, checked every 30 seconds.';
+        const RB_TITLE_BASIC = 'RadarBox does not report its upload status. Running means it is getting data from your receiver. Use My Station to check it on RadarBox.';
+        async function checkRadarbox() {
+            let rb = null;
+            try {
+                const res = await fetch('/feed-status/radarbox', { cache: 'no-store' });
+                if (res.ok) rb = await res.json();
+            } catch (e) {}
+
+            radarboxStatusKnown = !!rb;
+            document.querySelectorAll('[data-feed="radarbox"]').forEach(el => {
+                el.title = rb ? RB_TITLE_LIVE : RB_TITLE_BASIC;
+            });
+            if (!rb) return;
+
+            const age = rb.seconds_since_upload;
+            if (age === null) setFeedState('radarbox', 'neutral', 'Checking...');
+            else if (age <= 180 && rb.packets_last_minute > 0) setFeedState('radarbox', 'online', 'Broadcasting');
+            else setFeedState('radarbox', 'offline', 'Not sending');
         }
 
         // readsb reports seconds connected for each feed in stats.prom (0 = down)
@@ -3830,6 +3856,7 @@
         };
 
         async function checkFeeds() {
+            checkRadarbox();
             try {
                 const text = await (await fetch('/tar1090-data/stats.prom', { cache: 'no-store' })).text();
                 const seen = {};
