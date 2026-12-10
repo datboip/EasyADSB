@@ -146,6 +146,7 @@ if [ -f ".env" ]; then
                 RADARBOX_KEY=$(grep "^RADARBOX_KEY=" .env | cut -d'=' -f2)
                 RADARBOX_SERIAL=$(grep "^RADARBOX_SERIAL=" .env | cut -d'=' -f2)
                 PIAWARE_FEEDER_ID=$(grep "^PIAWARE_FEEDER_ID=" .env | cut -d'=' -f2)
+                FEEDER_NAME=$(grep "^FEEDER_NAME=" .env | cut -d'=' -f2)
                 LOGGER_PORT=$(grep "^LOGGER_PORT=" .env | cut -d'=' -f2)
                 LOGGER_PORT=${LOGGER_PORT:-8082}
                 
@@ -159,6 +160,7 @@ window.FEEDER_CONFIG = {
     radarboxKey: "${RADARBOX_KEY}",
     radarboxSerial: "${RADARBOX_SERIAL}",
     piawareID: "${PIAWARE_FEEDER_ID}",
+    feederName: "${FEEDER_NAME}",
     loggerPort: ${LOGGER_PORT}
 };
 JSEOF
@@ -211,6 +213,7 @@ JSEOF
                     FR24KEY=$(grep "^FR24KEY=" .env | cut -d'=' -f2)
                     RADARBOX_KEY=$(grep "^RADARBOX_KEY=" .env | cut -d'=' -f2)
                     PIAWARE_FEEDER_ID=$(grep "^PIAWARE_FEEDER_ID=" .env | cut -d'=' -f2)
+                    FEEDER_NAME=$(grep "^FEEDER_NAME=" .env | cut -d'=' -f2)
                     LOGGER_PORT=$(grep "^LOGGER_PORT=" .env | cut -d'=' -f2)
                     LOGGER_PORT=${LOGGER_PORT:-8082}
                     
@@ -224,6 +227,7 @@ window.FEEDER_CONFIG = {
     radarboxKey: "${RADARBOX_KEY}",
     radarboxSerial: "${RB_SERIAL}",
     piawareID: "${PIAWARE_FEEDER_ID}",
+    feederName: "${FEEDER_NAME}",
     loggerPort: ${LOGGER_PORT}
 };
 JSEOF
@@ -486,6 +490,7 @@ JSEOF
                                     RADARBOX_KEY=$(grep "^RADARBOX_KEY=" .env | cut -d'=' -f2)
                                     RADARBOX_SERIAL=$(grep "^RADARBOX_SERIAL=" .env | cut -d'=' -f2)
                                     PIAWARE_FEEDER_ID=$(grep "^PIAWARE_FEEDER_ID=" .env | cut -d'=' -f2)
+                                    FEEDER_NAME=$(grep "^FEEDER_NAME=" .env | cut -d'=' -f2)
                                     LOGGER_PORT=$(grep "^LOGGER_PORT=" .env | cut -d'=' -f2)
                                     LOGGER_PORT=${LOGGER_PORT:-8082}
                                     
@@ -499,6 +504,7 @@ window.FEEDER_CONFIG = {
     radarboxKey: "${RADARBOX_KEY}",
     radarboxSerial: "${RADARBOX_SERIAL}",
     piawareID: "${PIAWARE_FEEDER_ID}",
+    feederName: "${FEEDER_NAME}",
     loggerPort: ${LOGGER_PORT}
 };
 JSEOF
@@ -795,6 +801,7 @@ JSEOF
                     RADARBOX_KEY=$(grep "^RADARBOX_KEY=" .env | cut -d'=' -f2)
                     RADARBOX_SERIAL=$(grep "^RADARBOX_SERIAL=" .env | cut -d'=' -f2)
                     PIAWARE_FEEDER_ID=$(grep "^PIAWARE_FEEDER_ID=" .env | cut -d'=' -f2)
+                    FEEDER_NAME=$(grep "^FEEDER_NAME=" .env | cut -d'=' -f2)
                     LOGGER_PORT=$(grep "^LOGGER_PORT=" .env | cut -d'=' -f2)
                     LOGGER_PORT=${LOGGER_PORT:-8082}
                     LOG_ENABLED=$(grep "^LOG_ENABLED=" .env | cut -d'=' -f2)
@@ -809,6 +816,7 @@ window.FEEDER_CONFIG = {
     radarboxKey: "${RADARBOX_KEY}",
     radarboxSerial: "${RADARBOX_SERIAL}",
     piawareID: "${PIAWARE_FEEDER_ID}",
+    feederName: "${FEEDER_NAME}",
     loggerPort: ${LOGGER_PORT}
 };
 JSEOF
@@ -1254,6 +1262,7 @@ window.FEEDER_CONFIG = {
     radarboxKey: "${RADARBOX_KEY}",
     radarboxSerial: "${RADARBOX_SERIAL}",
     piawareID: "${PIAWARE_FEEDER_ID}",
+    feederName: "${FEEDER_NAME}",
     loggerPort: ${LOGGER_PORT}
 };
 JSEOF
@@ -2257,6 +2266,7 @@ if [[ $REPLY =~ ^[Yy]$ ]]; then
             FR24KEY=$(grep "^FR24KEY=" .env | cut -d'=' -f2)
             RADARBOX_KEY=$(grep "^RADARBOX_KEY=" .env | cut -d'=' -f2)
             PIAWARE_FEEDER_ID=$(grep "^PIAWARE_FEEDER_ID=" .env | cut -d'=' -f2)
+            FEEDER_NAME=$(grep "^FEEDER_NAME=" .env | cut -d'=' -f2)
             LOGGER_PORT=$(grep "^LOGGER_PORT=" .env | cut -d'=' -f2)
             LOGGER_PORT=${LOGGER_PORT:-8082}
             
@@ -2270,6 +2280,7 @@ window.FEEDER_CONFIG = {
     radarboxKey: "${RADARBOX_KEY}",
     radarboxSerial: "${RB_SERIAL}",
     piawareID: "${PIAWARE_FEEDER_ID}",
+    feederName: "${FEEDER_NAME}",
     loggerPort: ${LOGGER_PORT}
 };
 JSEOF
