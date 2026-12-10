@@ -82,6 +82,43 @@ last_flush = time.monotonic()
 # icao -> ((lat, lon, altitude), monotonic time it was last saved)
 last_saved = {}
 
+# Ground speed check. Now and then a garbled message reports an impossible
+# speed (a 120 kt kit plane at 4,000 kt), which then shows up as the
+# "fastest" record. A speed counts only if it is close to that plane's last
+# good speed, allowing for normal speeding up or slowing down.
+SPEED_SUSPECT_KT = 700      # faster than this needs a second reading to agree
+SPEED_SLACK_KT = 40
+SPEED_RATE_KT_PER_S = 5
+SPEED_MAX_CHANGE_KT = 300   # no real plane changes speed more than this
+SPEED_MEMORY_S = 600
+# icao -> [last good (speed, time) or None, last reading (speed, time) or None]
+speed_history = {}
+
+
+def check_speed(hist, gs, t):
+    """Return gs if it is believable, otherwise None. Updates hist."""
+    if not isinstance(gs, (int, float)):
+        return None
+    good, last = hist
+    # A new reading that agrees with the one before it. The exact same
+    # number again is just an old value repeated, so it does not count.
+    agrees_with_last = (last is not None and t - last[1] <= 60 and gs != last[0]
+                        and abs(gs - last[0]) <= max(20, 0.1 * last[0]))
+    if good is not None and t - good[1] <= SPEED_MEMORY_S:
+        allowed = min(SPEED_SLACK_KT + SPEED_RATE_KT_PER_S * (t - good[1]), SPEED_MAX_CHANGE_KT)
+        close = abs(gs - good[0]) <= allowed
+        # Two normal readings in a row that agree also count, so one bad
+        # reading can not block the real ones
+        ok = close or (gs <= SPEED_SUSPECT_KT and agrees_with_last)
+    else:
+        # A very fast first reading needs a second reading that agrees
+        ok = gs <= SPEED_SUSPECT_KT or agrees_with_last
+    hist[1] = (gs, t)
+    if ok:
+        hist[0] = (gs, t)
+        return gs
+    return None
+
 # Dashboard caches (updated by background thread every 60 seconds)
 achievements_cache = {'data': None, 'last_updated': None}
 leaderboard_cache = {'data': {}, 'last_updated': None}  # Keyed by range+category
@@ -1667,6 +1704,7 @@ def save_aircraft(aircraft_list):
         if prev and prev[0] == where and now_mono - prev[1] < UNCHANGED_INTERVAL:
             continue
         last_saved[icao] = (where, now_mono)
+        speed = check_speed(speed_history.setdefault(icao, [None, None]), ac.get('gs'), now_mono)
 
         # Convert nav_modes array to JSON string if present
         nav_modes = None
@@ -1685,7 +1723,7 @@ def save_aircraft(aircraft_list):
             ac.get('lat'),
             ac.get('lon'),
             altitude,
-            ac.get('gs'),
+            speed,
             ac.get('track'),
             ac.get('baro_rate') or ac.get('geom_rate'),
             ac.get('squawk'),
@@ -1710,7 +1748,7 @@ def save_aircraft(aircraft_list):
             'aircraft_type': ac.get('t'),
             'category': ac.get('category'),
             'altitude': altitude if isinstance(altitude, (int, float)) else None,
-            'speed': ac.get('gs'),
+            'speed': speed,
             'rssi': ac.get('rssi'),
             'squawk': ac.get('squawk')
         })
@@ -1735,6 +1773,8 @@ def flush_pending():
         cutoff = last_flush - 600
         for icao in [k for k, v in last_saved.items() if v[1] < cutoff]:
             del last_saved[icao]
+        for icao in [k for k, v in speed_history.items() if v[1] is None or v[1][1] < cutoff]:
+            del speed_history[icao]
 
     if not polls:
         return 0
@@ -1768,6 +1808,48 @@ def flush_pending():
 
     total_logged += count
     return count
+
+def clean_speed_glitches():
+    """One time: remove impossible speeds saved before v1.5.0."""
+    conn = get_db()
+    try:
+        if conn.execute('PRAGMA user_version').fetchone()[0] >= 1:
+            return
+        icaos = [r[0] for r in conn.execute(
+            'SELECT icao FROM aircraft_summary WHERE max_speed > ?', (SPEED_SUSPECT_KT,))]
+        removed = 0
+        for icao in icaos:
+            hist = [None, None]
+            bad = []
+            for row_id, ts, speed in conn.execute(
+                    'SELECT id, timestamp, speed FROM positions '
+                    'WHERE icao = ? AND speed IS NOT NULL ORDER BY timestamp', (icao,)).fetchall():
+                try:
+                    t = datetime.fromisoformat(str(ts)).timestamp()
+                except ValueError:
+                    continue
+                if check_speed(hist, speed, t) is None:
+                    bad.append((row_id,))
+            conn.executemany('UPDATE positions SET speed = NULL WHERE id = ?', bad)
+            conn.execute('UPDATE aircraft_summary SET max_speed = '
+                         '(SELECT MAX(speed) FROM positions WHERE icao = ?) WHERE icao = ?',
+                         (icao, icao))
+            removed += len(bad)
+        row = conn.execute('SELECT speed, icao, callsign, aircraft_type, timestamp FROM positions '
+                           'WHERE speed IS NOT NULL ORDER BY speed DESC LIMIT 1').fetchone()
+        if row:
+            conn.execute('UPDATE stats_summary SET max_speed = ?, max_speed_icao = ?, '
+                         'max_speed_callsign = ?, max_speed_type = ?, max_speed_timestamp = ? '
+                         'WHERE id = 1', tuple(row))
+        conn.execute('PRAGMA user_version = 1')
+        conn.commit()
+        log.info(f"Speed check: removed {removed} impossible speeds from {len(icaos)} aircraft")
+    except Exception as e:
+        conn.rollback()
+        log.error(f"Speed check failed, will retry next start: {e}")
+    finally:
+        conn.close()
+
 
 def cleanup_old_records():
     """Delete records older than retention period."""
@@ -5195,7 +5277,12 @@ def api_replay_frames_since():
 
 if __name__ == '__main__':
     log.info("=" * 60)
-    log.info("EasyADSB Flight Logger v1.4.1")
+    try:
+        with open(os.path.join(os.path.dirname(__file__), "VERSION")) as f:
+            version = f.read().strip()
+    except OSError:
+        version = "unknown"
+    log.info(f"EasyADSB Flight Logger v{version}")
     log.info("=" * 60)
     log.info(f"Ultrafeeder: {ULTRAFEEDER_HOST}:{ULTRAFEEDER_PORT}")
     log.info(f"Interval: {LOG_INTERVAL} seconds")
@@ -5206,6 +5293,7 @@ if __name__ == '__main__':
     # Initialize
     init_db()
     load_config()
+    clean_speed_glitches()
 
     # Backfill summary tables if needed (one-time migration for existing data)
     backfill_summary_tables()
