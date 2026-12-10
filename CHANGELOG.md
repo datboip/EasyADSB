@@ -5,6 +5,28 @@ All notable changes to EasyADSB will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.4.5] - 2026-12-09
+
+### Added
+
+- **Real status for each feed**: every feed card and header pill now shows its own connection state, checked every 30 seconds. ADSBexchange, ADSB.lol, adsb.fi, Planespotters and TheAirTraffic are read from readsb's connection stats, FlightAware from piaware and FlightRadar24 from fr24feed. Before this, every badge said "Broadcasting" as long as any aircraft were visible
+- **adsb.fi and Planespotters cards**: both networks have been fed since 1.2.1 but had no card on the dashboard
+- **TheAirTraffic MLAT Sync** opens your own station on the sync page for your region
+
+### Fixed
+
+- **ADSBexchange Leaderboard and MLAT Sync buttons** always said "Feeder name not configured" because setup.sh left the feeder name out of the dashboard config
+- **FlightAware My Stats** opened a blank page. It now uses the stats link piaware reports
+- **FlightAware "Claim your feeder"** reminder is hidden once the feeder is claimed
+- **Settings panel** stopped loading partway (refresh rate and logger settings) because of a call to a function that did not exist
+- **Page title and footer** showed v1.4.1. They now show the installed version
+- **Feed cards** are all the same height, and every card button uses the same font and size
+- RadarBox has no status page, so its badge shows "Running" with a tooltip explaining why
+
+### Upgrading from 1.4.4
+
+Run `./setup.sh` and pick **Update**. It pulls the new files, rewrites the dashboard config with your feeder name and restarts the dashboard. If you update with `git pull` instead, run `docker compose restart dashboard` afterwards.
+
 ## [1.4.4] - 2026-12-09
 
 ### Added

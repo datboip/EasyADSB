@@ -8,7 +8,7 @@ One command. Seven flight networks. A dashboard you'll actually want to look at.
 
 ## What It Does
 
-EasyADSB sets up your Raspberry Pi + RTL-SDR dongle to feed aircraft data to **seven tracking networks** simultaneously — with a custom dashboard for monitoring everything.
+EasyADSB sets up your Raspberry Pi + RTL-SDR dongle to feed aircraft data to **eight tracking networks** at once, with a custom dashboard for monitoring everything.
 
 | Network | Type |
 |---------|------|
@@ -18,6 +18,8 @@ EasyADSB sets up your Raspberry Pi + RTL-SDR dongle to feed aircraft data to **s
 | FlightRadar24 | Worldwide tracker |
 | RadarBox | Aviation data platform |
 | TheAirTraffic | Community flight tracking network |
+| adsb.fi | Community run, unfiltered tracking |
+| Planespotters | Aircraft photos and fleet database |
 | tar1090 | Your own local map |
 
 ## Quick Start
@@ -86,6 +88,12 @@ Live indicators for all seven services. Collapsible cards, direct links to your 
 - Internet connection (Ethernet recommended)
 
 ## What's New
+
+### v1.4.5 - Real Feed Status, New Cards, Dashboard Fixes
+- Each feed card now shows its own live connection status
+- adsb.fi and Planespotters cards (both were already being fed)
+- MLAT Sync and Leaderboard buttons open your own station
+- FlightAware My Stats link and claim reminder fixed
 
 ### v1.4.4 - TheAirTraffic Feed, Map and Log Fixes
 - New feed: TheAirTraffic (ADS-B + MLAT), thanks to @Jxck-S
