@@ -22,7 +22,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>EasyADSB Dashboard v1.4.1</title>
+    <title>EasyADSB Dashboard v1.4.5</title>
     <!-- Leaflet CSS/JS for custom map -->
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
@@ -151,6 +151,7 @@
         .grid {
             display: grid;
             grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
+            grid-auto-rows: 1fr;
             gap: 20px;
             margin-bottom: 20px;
         }
@@ -229,6 +230,11 @@
 
         .status-offline {
             background: #ef4444;
+            color: white;
+        }
+
+        .status-neutral {
+            background: #64748b;
             color: white;
         }
 
@@ -468,6 +474,10 @@
             box-shadow: 0 0 8px #ef4444;
         }
 
+        .status-dot-sm.neutral {
+            background: #94a3b8;
+        }
+
         .status-dot-sm.warning {
             background: #f97316;
         }
@@ -574,6 +584,8 @@
             transition: background 0.2s;
             cursor: pointer;
             border: none;
+            font-family: inherit;
+            line-height: inherit;
         }
 
         .card-link:hover {
@@ -1462,6 +1474,7 @@
         @media (max-width: 768px) {
             .grid {
                 grid-template-columns: 1fr;
+                grid-auto-rows: auto;
             }
             
             .header {
@@ -1862,13 +1875,15 @@
                 <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
                     <h2 style="margin: 0;">📡 Feed Status</h2>
                     <span class="section-summary no-bg" id="feeders-summary" style="gap: 6px; flex-wrap: wrap;">
-                        <span class="feed-status-pill" title="Local Map"><span class="status-dot-sm online"></span>Map</span>
-                        <span class="feed-status-pill" title="ADSBexchange"><span class="status-dot-sm online"></span>ADSBx</span>
-                        <span class="feed-status-pill" title="ADSB.lol"><span class="status-dot-sm online"></span>ADSB.lol</span>
-                        <span class="feed-status-pill" title="FlightAware"><span class="status-dot-sm online"></span>FA</span>
-                        <span class="feed-status-pill" title="FlightRadar24"><span class="status-dot-sm online"></span>FR24</span>
-                        <span class="feed-status-pill" title="RadarBox"><span class="status-dot-sm online"></span>RB</span>
-                        <span class="feed-status-pill" title="TheAirTraffic"><span class="status-dot-sm online"></span>TAT</span>
+                        <span class="feed-status-pill" title="Local Map" data-feed="map"><span class="status-dot-sm neutral"></span>Map</span>
+                        <span class="feed-status-pill" title="ADSBexchange" data-feed="adsbx"><span class="status-dot-sm neutral"></span>ADSBx</span>
+                        <span class="feed-status-pill" title="ADSB.lol" data-feed="adsblol"><span class="status-dot-sm neutral"></span>ADSB.lol</span>
+                        <span class="feed-status-pill" title="FlightAware" data-feed="flightaware"><span class="status-dot-sm neutral"></span>FA</span>
+                        <span class="feed-status-pill" title="FlightRadar24" data-feed="fr24"><span class="status-dot-sm neutral"></span>FR24</span>
+                        <span class="feed-status-pill" title="RadarBox does not report its upload status. Running means it is getting data from your receiver. Use My Station to check it on RadarBox." data-feed="radarbox"><span class="status-dot-sm neutral"></span>RB</span>
+                        <span class="feed-status-pill" title="TheAirTraffic" data-feed="tat"><span class="status-dot-sm neutral"></span>TAT</span>
+                        <span class="feed-status-pill" title="adsb.fi" data-feed="adsbfi"><span class="status-dot-sm neutral"></span>adsb.fi</span>
+                        <span class="feed-status-pill" title="Planespotters" data-feed="planespotters"><span class="status-dot-sm neutral"></span>PS</span>
                     </span>
                 </div>
                 <button class="collapse-btn">▼</button>
@@ -1882,9 +1897,9 @@
                                 <span class="service-icon">🗺️</span>
                                 Local Map
                             </span>
-                            <span class="status-badge status-online">
+                            <span class="status-badge status-neutral" data-feed="map">
                                 <span class="status-dot"></span>
-                                Active
+                                Checking...
                             </span>
                         </div>
                         <div class="card-content">
@@ -1903,9 +1918,9 @@
                                 <span class="service-icon">🌐</span>
                                 ADSBexchange
                             </span>
-                            <span class="status-badge status-online">
+                            <span class="status-badge status-neutral" data-feed="adsbx">
                                 <span class="status-dot"></span>
-                                Broadcasting
+                                Checking...
                             </span>
                         </div>
                         <div class="card-content">
@@ -1929,9 +1944,9 @@
                                 <span class="service-icon">📡</span>
                                 ADSB.lol
                             </span>
-                            <span class="status-badge status-online">
+                            <span class="status-badge status-neutral" data-feed="adsblol">
                                 <span class="status-dot"></span>
-                                Broadcasting
+                                Checking...
                             </span>
                         </div>
                         <div class="card-content">
@@ -1950,9 +1965,9 @@
                                 <span class="service-icon">🛫</span>
                                 FlightAware
                             </span>
-                            <span class="status-badge status-online">
+                            <span class="status-badge status-neutral" data-feed="flightaware">
                                 <span class="status-dot"></span>
-                                Broadcasting
+                                Checking...
                             </span>
                         </div>
                         <div class="card-content">
@@ -1975,9 +1990,9 @@
                                 <span class="service-icon">📍</span>
                                 FlightRadar24
                             </span>
-                            <span class="status-badge status-online">
+                            <span class="status-badge status-neutral" data-feed="fr24">
                                 <span class="status-dot"></span>
-                                Broadcasting
+                                Checking...
                             </span>
                         </div>
                         <div class="card-content">
@@ -1995,9 +2010,9 @@
                                 <span class="service-icon">📶</span>
                                 RadarBox
                             </span>
-                            <span class="status-badge status-online">
+                            <span class="status-badge status-neutral" data-feed="radarbox" title="RadarBox does not report its upload status. Running means it is getting data from your receiver. Use My Station to check it on RadarBox." style="cursor: help;">
                                 <span class="status-dot"></span>
-                                Broadcasting
+                                Checking...
                             </span>
                         </div>
                         <div class="card-content">
@@ -2015,9 +2030,9 @@
                                 <span class="service-icon">🛩️</span>
                                 TheAirTraffic
                             </span>
-                            <span class="status-badge status-online">
+                            <span class="status-badge status-neutral" data-feed="tat">
                                 <span class="status-dot"></span>
-                                Broadcasting
+                                Checking...
                             </span>
                         </div>
                         <div class="card-content">
@@ -2025,7 +2040,49 @@
                             <div class="card-links">
                                 <a href="https://theairtraffic.com/myip" target="_blank" class="card-link">My Stats</a>
                                 <a href="https://globe.theairtraffic.com" target="_blank" class="card-link secondary">Global Map</a>
-                                <a href="https://theairtraffic.com/sync" target="_blank" class="card-link secondary">MLAT Sync</a>
+                                <button onclick="openTatMLATSync()" class="card-link secondary">MLAT Sync</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- adsb.fi -->
+                    <div class="card">
+                        <div class="card-header">
+                            <span class="card-title">
+                                <span class="service-icon">🛰️</span>
+                                adsb.fi
+                            </span>
+                            <span class="status-badge status-neutral" data-feed="adsbfi">
+                                <span class="status-dot"></span>
+                                Checking...
+                            </span>
+                        </div>
+                        <div class="card-content">
+                            Community run, unfiltered flight tracking.
+                            <div class="card-links">
+                                <a href="https://api.adsb.fi/v1/myip" target="_blank" class="card-link">My Status</a>
+                                <a href="https://globe.adsb.fi" target="_blank" class="card-link secondary">Global Map</a>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Planespotters -->
+                    <div class="card">
+                        <div class="card-header">
+                            <span class="card-title">
+                                <span class="service-icon">📸</span>
+                                Planespotters
+                            </span>
+                            <span class="status-badge status-neutral" data-feed="planespotters">
+                                <span class="status-dot"></span>
+                                Checking...
+                            </span>
+                        </div>
+                        <div class="card-content">
+                            Aircraft photos and fleet database.
+                            <div class="card-links">
+                                <a href="https://radar.planespotters.net" target="_blank" class="card-link">Radar Map</a>
+                                <a href="https://www.planespotters.net" target="_blank" class="card-link secondary">Photos</a>
                             </div>
                         </div>
                     </div>
@@ -2731,7 +2788,7 @@
 
         <!-- Version Footer -->
         <div class="footer">
-            EasyADSB <span id="footer-version">v1.4.1</span> |
+            EasyADSB <span id="footer-version">v1.4.5</span> |
             <a href="https://github.com/datboip/easyadsb" target="_blank">⭐ GitHub</a> | 
             Built with <a href="https://github.com/sdr-enthusiasts/docker-adsb-ultrafeeder" target="_blank">ultrafeeder</a>
         </div>
@@ -3270,8 +3327,33 @@
             }
         }
 
+        // TheAirTraffic MLAT Sync - the feeder page needs the region,
+        // which TheAirTraffic reports for this Pi's IP
+        async function openTatMLATSync() {
+            const win = window.open('about:blank', '_blank');
+            const feederName = config.feederName;
+            let url = 'https://theairtraffic.com/sync';
+            try {
+                const text = await (await fetch('/feed-status/tat', { cache: 'no-store' })).text();
+                const m = text.match(/Region:\s*([A-Za-z ]+)/);
+                if (m) {
+                    const region = m[1].trim().toLowerCase().replace(/\s+/g, '-');
+                    url += '/' + region;
+                    if (feederName) url += '/feeder?id=' + encodeURIComponent(feederName);
+                }
+            } catch (e) {
+                console.log('Could not get TheAirTraffic region:', e);
+            }
+            if (win) win.location = url;
+            else window.open(url, '_blank');
+        }
+
         // FlightAware Stats - uses PiAware ID
         function openPiawareStats() {
+            if (window.piawareSiteUrl) {
+                window.open(window.piawareSiteUrl, '_blank');
+                return;
+            }
             let piawareID = config.piawareID;
             if (!piawareID || piawareID === 'YOUR-PIAWARE-FEEDER-ID' || piawareID === '') {
                 alert('PiAware ID not configured.\n\nYour PiAware ID is in your .env file as PIAWARE_FEEDER_ID');
@@ -3669,20 +3751,85 @@
             }
         }
 
-        // Update feed status indicators
+        // Set one feed's card badge and header pill.
+        // state: 'online', 'offline' or 'neutral'
+        function setFeedState(feed, state, label) {
+            const badge = document.querySelector(`.status-badge[data-feed="${feed}"]`);
+            if (badge) {
+                badge.classList.remove('status-online', 'status-offline', 'status-neutral');
+                badge.classList.add('status-' + state);
+                badge.innerHTML = '<span class="status-dot"></span>' + label;
+            }
+            const dot = document.querySelector(`.feed-status-pill[data-feed="${feed}"] .status-dot-sm`);
+            if (dot) {
+                dot.classList.remove('online', 'offline', 'neutral');
+                dot.classList.add(state);
+            }
+        }
+
+        // Local data only tells us the receiver and RadarBox input are working.
+        // The other feeds are checked one by one in checkFeeds().
         function updateFeedStatus(status) {
-            const badges = document.querySelectorAll('.status-badge');
-            badges.forEach(badge => {
-                if (status === 'online') {
-                    badge.classList.remove('status-offline');
-                    badge.classList.add('status-online');
-                    badge.innerHTML = '<span class="status-dot"></span>Broadcasting';
-                } else {
-                    badge.classList.remove('status-online');
-                    badge.classList.add('status-offline');
-                    badge.innerHTML = '<span class="status-dot"></span>Checking...';
+            if (status === 'online') {
+                setFeedState('map', 'online', 'Active');
+                setFeedState('radarbox', 'neutral', 'Running');
+            } else {
+                setFeedState('map', 'offline', 'No data');
+                setFeedState('radarbox', 'offline', 'No data');
+            }
+        }
+
+        // readsb reports seconds connected for each feed in stats.prom (0 = down)
+        const CONNECTOR_FEEDS = {
+            'feed.adsbexchange.com': 'adsbx',
+            'in.adsb.lol': 'adsblol',
+            'feed.adsb.fi': 'adsbfi',
+            'feed.planespotters.net': 'planespotters',
+            'feed.theairtraffic.com': 'tat'
+        };
+
+        async function checkFeeds() {
+            try {
+                const text = await (await fetch('/tar1090-data/stats.prom', { cache: 'no-store' })).text();
+                const seen = {};
+                const re = /readsb_net_connector_status\{host="([^"]+)",port="\d+"\}\s+(-?\d+)/g;
+                let m;
+                while ((m = re.exec(text)) !== null) {
+                    const feed = CONNECTOR_FEEDS[m[1]];
+                    if (feed) seen[feed] = parseInt(m[2], 10) > 0;
                 }
-            });
+                Object.values(CONNECTOR_FEEDS).forEach(feed => {
+                    if (!(feed in seen)) setFeedState(feed, 'neutral', 'Not set up');
+                    else if (seen[feed]) setFeedState(feed, 'online', 'Broadcasting');
+                    else setFeedState(feed, 'offline', 'Disconnected');
+                });
+            } catch (e) {
+                Object.values(CONNECTOR_FEEDS).forEach(feed => setFeedState(feed, 'neutral', 'Unknown'));
+            }
+
+            try {
+                const fa = await (await fetch('/feed-status/piaware', { cache: 'no-store' })).json();
+                if (fa.adept?.status === 'green') setFeedState('flightaware', 'online', 'Broadcasting');
+                else setFeedState('flightaware', 'offline', 'Disconnected');
+                // piaware reports the owner's stats page once the feeder is claimed
+                const claimed = /\/stats\/user\//.test(fa.site_url || '');
+                window.piawareSiteUrl = fa.site_url || null;
+                const claimMsg = document.getElementById('piaware-claim-msg');
+                if (claimMsg) {
+                    const dismissed = localStorage.getItem('piaware-claim-dismissed') === 'true';
+                    claimMsg.style.display = (claimed || dismissed) ? 'none' : 'block';
+                }
+            } catch (e) {
+                setFeedState('flightaware', 'offline', 'Offline');
+            }
+
+            try {
+                const fr = await (await fetch('/feed-status/fr24', { cache: 'no-store' })).json();
+                if (fr.feed_status === 'connected') setFeedState('fr24', 'online', 'Broadcasting');
+                else setFeedState('fr24', 'offline', 'Disconnected');
+            } catch (e) {
+                setFeedState('fr24', 'offline', 'Offline');
+            }
         }
 
         // Populate reference IDs
@@ -6217,7 +6364,7 @@
         // Check for updates
         async function checkForUpdates() {
             // Fetch current version from logger API
-            let CURRENT_VERSION = '1.4.1';
+            let CURRENT_VERSION = '1.4.5';
             try {
                 const sysResponse = await fetch(`http://${location.hostname}:${LOGGER_PORT}/api/system`);
                 if (sysResponse.ok) {
@@ -6258,15 +6405,13 @@
         updateLiveAircraft(); // Initial load
         setInterval(updateStats, 5000);
         setInterval(updateLiveAircraft, 5000); // Update aircraft every 5 seconds
+        checkFeeds();
+        setInterval(checkFeeds, 30000);
 
         // Check for updates on load (delayed to not slow down initial render)
         setTimeout(checkForUpdates, 3000);
         }
         
-        // Show PiAware claim message if not dismissed
-        if (localStorage.getItem('piaware-claim-dismissed') !== 'true') {
-            document.getElementById('piaware-claim-msg').style.display = 'block';
-        }
         
         // Restore stealth mode state
         if (localStorage.getItem('stealthMode') === 'true') {
@@ -6658,7 +6803,6 @@
 
             updateSettingsSummary();
             updateLiveAircraft(); // Refresh with new units
-            loadSpotterStats(); // Refresh stats with new units
         }
         
         // Update live aircraft refresh rate
@@ -7012,6 +7156,7 @@
                     const data = await response.json();
                     if (data.version) {
                         document.getElementById("footer-version").textContent = "v" + data.version;
+                        document.title = "EasyADSB Dashboard v" + data.version;
                     }
                 }
             } catch (e) {}
