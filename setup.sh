@@ -104,9 +104,22 @@ find_available_port() {
 clear
 echo ""
 echo "════════════════════════════════════════════════════════════════════════════════"
-echo "              EasyADSB Setup v1.3.0 (15-20 mins)"
+echo "              EasyADSB Setup v$(cat VERSION 2>/dev/null || echo "?") (15-20 mins)"
 echo "════════════════════════════════════════════════════════════════════════════════"
 echo ""
+
+# Fix settings from older versions in an existing .env
+if [ -f ".env" ] && grep -q ',31090,39008' .env; then
+    # Every MLAT entry used the same extra results port, which only the first one
+    # could open. Results still reach readsb without it, so drop it.
+    cp .env .env.backup.$(date +%Y%m%d_%H%M%S)
+    sed -i 's/,31090,39008/,31090/g' .env
+    echo -e "${GREEN}✓${NC} Removed unused MLAT results port from .env (backup saved)"
+    if command -v docker &> /dev/null && docker ps --format '{{.Names}}' 2>/dev/null | grep -q '^ultrafeeder$'; then
+        docker compose up -d ultrafeeder > /dev/null 2>&1 && echo -e "${GREEN}✓${NC} Restarted ultrafeeder with the new setting"
+    fi
+    echo ""
+fi
 
 # Check for existing .env
 if [ -f ".env" ]; then
@@ -260,6 +273,10 @@ JSEOF
                 OLD_ALT=$(grep "^FEEDER_ALT_M=" .env | cut -d'=' -f2)
                 OLD_TZ=$(grep "^FEEDER_TZ=" .env | cut -d'=' -f2)
                 OLD_NAME=$(grep "^FEEDER_NAME=" .env | cut -d'=' -f2)
+                OLD_MLAT_PRIVACY=$(grep "^MLAT_PRIVACY=" .env | cut -d'=' -f2)
+                if [ -z "$OLD_MLAT_PRIVACY" ]; then
+                    grep -q -- '--privacy' .env && OLD_MLAT_PRIVACY=true || OLD_MLAT_PRIVACY=false
+                fi
                 OLD_ADSBX=$(grep "^ADSBX_UUID=" .env | cut -d'=' -f2)
                 OLD_MULTI=$(grep "^MULTIFEEDER_UUID=" .env | cut -d'=' -f2)
                 OLD_RB=$(grep "^RADARBOX_KEY=" .env | cut -d'=' -f2)
@@ -1250,8 +1267,17 @@ if [[ ! $REPLY =~ ^[Yy]$ ]]; then
                 if [ -f ".env" ]; then
                     echo ""
                     echo "Regenerating dashboard config..."
-                    source .env
+                    # read values with grep, sourcing .env would run the ULTRAFEEDER_CONFIG parts as commands
+                    ADSBX_UUID=$(grep "^ADSBX_UUID=" .env | cut -d'=' -f2)
+                    MULTIFEEDER_UUID=$(grep "^MULTIFEEDER_UUID=" .env | cut -d'=' -f2)
+                    FR24KEY=$(grep "^FR24KEY=" .env | cut -d'=' -f2)
+                    RADARBOX_KEY=$(grep "^RADARBOX_KEY=" .env | cut -d'=' -f2)
+                    RADARBOX_SERIAL=$(grep "^RADARBOX_SERIAL=" .env | cut -d'=' -f2)
+                    PIAWARE_FEEDER_ID=$(grep "^PIAWARE_FEEDER_ID=" .env | cut -d'=' -f2)
+                    FEEDER_NAME=$(grep "^FEEDER_NAME=" .env | cut -d'=' -f2)
+                    LOGGER_PORT=$(grep "^LOGGER_PORT=" .env | cut -d'=' -f2)
                     LOGGER_PORT=${LOGGER_PORT:-8082}
+                    LOG_ENABLED=$(grep "^LOG_ENABLED=" .env | cut -d'=' -f2)
                     cat > dashboard-config.js << JSEOF
 // Auto-generated configuration for EasyADSB Dashboard
 // Generated: $(date)
@@ -1273,7 +1299,11 @@ JSEOF
                 echo ""
                 echo "Restarting services..."
                 docker compose pull
-                docker compose up -d
+                if [ "$LOG_ENABLED" = "true" ] && [ -d "logger" ]; then
+                    docker compose --profile logging up -d --build
+                else
+                    docker compose up -d
+                fi
                 # dashboard.html is a single-file mount, so restart to serve the new copy
                 docker compose restart dashboard > /dev/null 2>&1
                 echo ""
@@ -1405,6 +1435,25 @@ if [ "$REUSE_LOCATION" != "true" ]; then
 
     echo ""
     echo -e "${GREEN}✓ Location configured${NC}"
+fi
+
+# MLAT privacy
+echo ""
+echo "MLAT networks show each station as a pin on their public coverage maps."
+echo "Privacy mode hides your pin. MLAT still works the same."
+if [ "$OLD_MLAT_PRIVACY" = "false" ]; then
+    read -p "Hide your station on public MLAT maps? (y/N): " -r
+    [[ $REPLY =~ ^[Yy]$ ]] && MLAT_PRIVACY=true || MLAT_PRIVACY=false
+else
+    read -p "Hide your station on public MLAT maps? (Y/n): " -r
+    [[ $REPLY =~ ^[Nn]$ ]] && MLAT_PRIVACY=false || MLAT_PRIVACY=true
+fi
+if [ "$MLAT_PRIVACY" = "true" ]; then
+    MLAT_OPTS=",--privacy"
+    echo -e "${GREEN}✓${NC} MLAT privacy on"
+else
+    MLAT_OPTS=""
+    echo -e "${GREEN}✓${NC} MLAT privacy off"
 fi
 
 # Port Configuration
@@ -2116,6 +2165,7 @@ FEEDER_LAT=$FEEDER_LAT
 FEEDER_LONG=$FEEDER_LONG
 FEEDER_ALT_M=$FEEDER_ALT_M
 FEEDER_NAME=$FEEDER_NAME
+MLAT_PRIVACY=${MLAT_PRIVACY}
 
 ADSB_SDR_SERIAL=
 ADSB_SDR_PPM=0
@@ -2131,7 +2181,7 @@ RADARBOX_KEY=$RADARBOX_KEY
 RADARBOX_SERIAL=$RADARBOX_SERIAL
 PIAWARE_FEEDER_ID=$PIAWARE_FEEDER_ID
 
-ULTRAFEEDER_CONFIG=adsb,feed.adsbexchange.com,30004,beast_reduce_plus_out,uuid=${ADSBX_UUID};adsb,in.adsb.lol,30004,beast_reduce_plus_out;adsb,feed.adsb.fi,30004,beast_reduce_plus_out;adsb,feed.planespotters.net,30004,beast_reduce_plus_out;adsb,feed.theairtraffic.com,30004,beast_reduce_plus_out;mlat,feed.adsbexchange.com,31090,39008,uuid=${ADSBX_UUID};mlat,in.adsb.lol,31090,39008,uuid=${MULTIFEEDER_UUID};mlat,feed.adsb.fi,31090,39008;mlat,mlat.planespotters.net,31090,39008;mlat,feed.theairtraffic.com,31090
+ULTRAFEEDER_CONFIG=adsb,feed.adsbexchange.com,30004,beast_reduce_plus_out,uuid=${ADSBX_UUID};adsb,in.adsb.lol,30004,beast_reduce_plus_out;adsb,feed.adsb.fi,30004,beast_reduce_plus_out;adsb,feed.planespotters.net,30004,beast_reduce_plus_out;adsb,feed.theairtraffic.com,30004,beast_reduce_plus_out;mlat,feed.adsbexchange.com,31090,uuid=${ADSBX_UUID}${MLAT_OPTS};mlat,in.adsb.lol,31090,uuid=${MULTIFEEDER_UUID}${MLAT_OPTS};mlat,feed.adsb.fi,31090${MLAT_OPTS};mlat,mlat.planespotters.net,31090${MLAT_OPTS};mlat,feed.theairtraffic.com,31090${MLAT_OPTS}
 
 # Port Configuration
 DASHBOARD_PORT=$DASHBOARD_PORT
