@@ -2716,6 +2716,19 @@
                                 </select>
                             </div>
 
+                            <div style="display: flex; justify-content: space-between; align-items: center;">
+                                <label style="font-size: 13px;" title="After this many days, old flights keep one position per minute per plane instead of every few seconds. Every flight and record is kept.">Full Detail For</label>
+                                <select id="settings-thin" disabled onchange="updateThinNote()" style="padding: 6px 10px; border-radius: 6px; border: 1px solid var(--border-color); background: var(--card-bg); color: var(--text-primary); font-size: 12px; opacity: 0.5;">
+                                    <option value="">Loading...</option>
+                                    <option value="7">7 days</option>
+                                    <option value="14">14 days</option>
+                                    <option value="30">30 days (recommended)</option>
+                                    <option value="90">90 days</option>
+                                    <option value="0">Always (no thinning)</option>
+                                </select>
+                            </div>
+                            <div id="thin-note" style="display: none; font-size: 11px; line-height: 1.4; padding: 8px 10px; border-radius: 6px; background: rgba(245, 158, 11, 0.12); color: #f59e0b;"></div>
+
                             <button id="save-settings-btn" onclick="saveLoggerSettings()" disabled style="padding: 8px 16px; background: linear-gradient(135deg, #10b981, #059669); color: white; border: none; border-radius: 6px; font-weight: 600; cursor: pointer; font-size: 12px; opacity: 0.5;">
                                 💾 Save Settings
                             </button>
@@ -3603,6 +3616,7 @@
                 const recommendedInterval = data.poll_intervals?.recommended || 15;
                 const currentRetention = data.current_retention || 30;
                 const recommendedRetention = data.retention_days?.recommended || 30;
+                const currentThin = typeof data.current_thin_after_days === 'number' ? data.current_thin_after_days : null;
 
                 const intervalMatch = currentInterval === recommendedInterval;
                 const retentionMatch = currentRetention === recommendedRetention;
@@ -3627,7 +3641,19 @@
                             <td style="text-align: center; font-weight: 600;">${recommendedRetention === 0 ? 'Forever' : recommendedRetention + ' days'}</td>
                             <td style="text-align: center;">${retentionMatch ? '✅' : (currentRetention > recommendedRetention && currentRetention !== 0 ? '⚠️ May strain storage' : '✅')}</td>
                         </tr>
+                        ${currentThin !== null ? `
+                        <tr style="border-top: 1px solid var(--border-color);">
+                            <td style="padding: 10px 0;">Full Detail For</td>
+                            <td style="text-align: center; font-weight: 600;">${currentThin === 0 ? 'Always' : currentThin + ' days'}</td>
+                            <td style="text-align: center; font-weight: 600;">30 days</td>
+                            <td style="text-align: center;">${currentThin === 0 ? '⚠️ Uses ~10x space' : '✅'}</td>
+                        </tr>` : ''}
                     </table>
+                    ${currentThin === 0 ? `
+                        <div style="margin-top: 12px; padding: 10px; background: rgba(245, 158, 11, 0.1); border-radius: 6px; font-size: 12px; color: #f59e0b;">
+                            💡 <strong>Full Detail For</strong> is set to Always. Thinning flights older than 30 days to one position per minute saves about 90% of their space and keeps every flight and record. Change it in Logger Settings.
+                        </div>
+                    ` : ''}
                     ${!intervalMatch && currentInterval < recommendedInterval ? `
                         <div style="margin-top: 12px; padding: 10px; background: rgba(249, 115, 22, 0.1); border-radius: 6px; font-size: 12px; color: #f97316;">
                             ⚠️ <strong>Performance Warning:</strong> Your poll interval (${currentInterval}s) is faster than recommended (${recommendedInterval}s) for your hardware. This may cause high CPU usage or missed data.
@@ -6729,7 +6755,20 @@
                     retentionEl.disabled = false;
                     retentionEl.style.opacity = '1';
                 }
-                
+                const thinEl = document.getElementById('settings-thin');
+                if (thinEl && stats.thin_after_days !== undefined) {
+                    var loadOpt3 = thinEl.querySelector('option[value=""]');
+                    if (loadOpt3) loadOpt3.remove();
+                    savedThinDays = stats.thin_after_days;
+                    if (!thinEl.querySelector('option[value="' + savedThinDays + '"]')) {
+                        thinEl.add(new Option(savedThinDays + ' days', String(savedThinDays)));
+                    }
+                    // Keep the owner's pick if they are changing it right now
+                    if (thinEl.disabled) thinEl.value = String(stats.thin_after_days);
+                    thinEl.disabled = false;
+                    thinEl.style.opacity = '1';
+                }
+
                 // Update storage bar
                 const usedMB = stats.storage_mb;
                 const freeMB = stats.disk_free_mb;
@@ -6751,7 +6790,10 @@
                     document.getElementById('logger-estimate').textContent = 'Collecting data to estimate storage...';
                 }
                 updateStorageWarning(freeMB, stats.disk_total_mb, mbPerDay, stats.retention_days);
-                
+                loggerMbPerDay = mbPerDay;
+                loggerFreeMB = freeMB;
+                updateThinNote();
+
                 // Update date range
                 if (stats.oldest_record && stats.newest_record) {
                     const oldest = new Date(stats.oldest_record).toLocaleDateString();
@@ -6827,6 +6869,31 @@
         // ══════════════════════════════════════════════════════════════════════
         
         // Save logger settings with feedback
+        // Full detail setting: last saved value, and numbers for the note
+        var savedThinDays = null;
+        var loggerMbPerDay = null;
+        var loggerFreeMB = null;
+
+        // Explain what the Full Detail setting does, and advise against "Always"
+        function updateThinNote() {
+            const thinEl = document.getElementById('settings-thin');
+            const note = document.getElementById('thin-note');
+            if (!thinEl || !note || thinEl.value === '') return;
+            if (thinEl.value !== '0') {
+                note.style.display = 'none';
+                return;
+            }
+            let text = '⚠️ <strong>Not recommended.</strong> Keeping full detail forever uses about 10x more space than thinned data, and the database keeps growing.';
+            if (loggerMbPerDay > 0 && loggerFreeMB > 0) {
+                const months = loggerFreeMB / loggerMbPerDay / 30;
+                text += months >= 24
+                    ? ` At your current rate (${loggerMbPerDay.toFixed(0)} MB/day) your free space lasts about ${Math.floor(months / 12)} years.`
+                    : ` At your current rate (${loggerMbPerDay.toFixed(0)} MB/day) your free space lasts about ${Math.max(1, Math.round(months))} months.`;
+            }
+            note.innerHTML = text;
+            note.style.display = 'block';
+        }
+
         async function saveLoggerSettings() {
             if (!loggerAvailable) {
                 showToast('Logger not available', 'error');
@@ -6835,16 +6902,28 @@
 
             const interval = document.getElementById('settings-interval').value;
             const retention = document.getElementById('settings-retention').value;
+            const thinValue = document.getElementById('settings-thin').value;
+            const settings = { interval: parseInt(interval), retention_days: parseInt(retention) };
+            if (thinValue !== '') {
+                const thin = parseInt(thinValue);
+                // Thinning removes data, so ask first when it starts or moves closer
+                if (thin > 0 && (savedThinDays === 0 || (savedThinDays !== null && thin < savedThinDays))) {
+                    const ok = confirm(`Flights older than ${thin} days will keep one position per minute per plane instead of every few seconds.\n\nEvery flight, plane and record is kept, but the removed positions can not be brought back. Continue?`);
+                    if (!ok) return;
+                }
+                settings.thin_after_days = thin;
+            }
 
             try {
                 const response = await fetch(`${LOGGER_URL}/api/settings`, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ interval: parseInt(interval), retention_days: parseInt(retention) })
+                    body: JSON.stringify(settings)
                 });
 
                 if (response.ok) {
                     const data = await response.json();
+                    if (data.thin_after_days !== undefined) savedThinDays = data.thin_after_days;
                     updateSettingsSummary();
                     const retentionText = data.retention_days === 0 ? 'Forever' : data.retention_days + ' days';
                     showToast(`Settings saved: ${data.interval}s interval, ${retentionText} retention`);
@@ -6865,6 +6944,13 @@
         // Apply recommended settings from Hardware Guide
         async function applyRecommendedSettings(interval, retention) {
             if (!loggerAvailable) return;
+
+            // A shorter retention deletes old flights, so ask first
+            const currentRetention = parseInt(document.getElementById('settings-retention').value);
+            if (retention > 0 && (currentRetention === 0 || currentRetention > retention)) {
+                const ok = confirm(`This sets Retention to ${retention} days. Flights older than ${retention} days will be deleted and can not be brought back. Continue?`);
+                if (!ok) return;
+            }
 
             try {
                 const response = await fetch(`${LOGGER_URL}/api/settings`, {

@@ -57,6 +57,10 @@ ULTRAFEEDER_HOST = os.getenv('ULTRAFEEDER_HOST', 'ultrafeeder')
 ULTRAFEEDER_PORT = os.getenv('ULTRAFEEDER_PORT', '8080')
 LOG_INTERVAL = int(os.getenv('LOG_INTERVAL', '10'))
 LOG_RETENTION_DAYS = int(os.getenv('LOG_RETENTION_DAYS', '14'))
+# Positions older than this many days are thinned to one per minute per
+# aircraft. 0 = keep full detail forever.
+THIN_AFTER_DAYS = int(os.getenv('LOG_THIN_AFTER_DAYS', '30'))
+THIN_CHUNK_PAUSE = 5   # seconds between one-hour chunks while catching up
 
 # Positions are kept in memory and written together every FLUSH_INTERVAL
 # seconds. A few large writes wear an SD card far less than many small ones.
@@ -1872,6 +1876,67 @@ def cleanup_old_records():
     conn.close()
     return count
 
+# Hour (UTC, positions format) up to which old positions are already thinned
+thinned_through = None
+
+
+def thin_hour(conn, start):
+    """Keep the first position per aircraft per minute in one hour.
+    Emergency squawks keep full detail. Safe to run twice on the same hour."""
+    end = (datetime.strptime(start, '%Y-%m-%d %H:%M:%S') + timedelta(hours=1)).strftime('%Y-%m-%d %H:%M:%S')
+    cur = conn.execute('''
+        DELETE FROM positions
+        WHERE timestamp >= ? AND timestamp < ?
+          AND (squawk IS NULL OR squawk NOT IN ('7500', '7600', '7700'))
+          AND id NOT IN (
+              SELECT MIN(id) FROM positions
+              WHERE timestamp >= ? AND timestamp < ?
+              GROUP BY icao, substr(timestamp, 1, 16))
+    ''', (start, end, start, end))
+    conn.commit()
+    return end, cur.rowcount
+
+
+def thinning_loop():
+    """Thin old positions one hour at a time, gently, in the background."""
+    global thinned_through
+    time.sleep(120)  # let startup and the first caches finish
+    while True:
+        caught_up = True
+        try:
+            if THIN_AFTER_DAYS > 0 and not logger_paused:
+                cutoff = (datetime.utcnow() - timedelta(days=THIN_AFTER_DAYS)).strftime('%Y-%m-%d %H:00:00')
+                conn = get_db()
+                try:
+                    start = thinned_through
+                    if not start:
+                        row = conn.execute('SELECT MIN(timestamp) FROM positions').fetchone()
+                        start = row[0][:13] + ':00:00' if row and row[0] else cutoff
+                    removed = 0
+                    hours = 0
+                    while start < cutoff and THIN_AFTER_DAYS > 0 and hours < 24:
+                        start, n = thin_hour(conn, start)
+                        removed += n
+                        hours += 1
+                        # Skip hours with no data (the station was off)
+                        nxt = conn.execute('SELECT MIN(timestamp) FROM positions WHERE timestamp >= ?',
+                                           (start,)).fetchone()[0]
+                        nxt = nxt[:13] + ':00:00' if nxt else cutoff
+                        start = max(start, min(nxt, cutoff))
+                        if n:
+                            time.sleep(THIN_CHUNK_PAUSE)
+                    if hours:
+                        thinned_through = start
+                        save_config()
+                        log.info(f"Thinned {hours} hour(s) of old data up to {start} UTC, removed {removed} positions")
+                    caught_up = start >= cutoff
+                finally:
+                    conn.close()
+        except Exception as e:
+            log.warning(f"Thinning error: {e}")
+        time.sleep(3600 if caught_up else THIN_CHUNK_PAUSE)
+
+
 def cleanup_for_storage(min_free_mb=500):
     """Delete oldest records if disk space is low."""
     try:
@@ -2016,8 +2081,9 @@ def logger_loop():
 
 def load_config():
     """Load runtime config from file."""
-    global LOG_INTERVAL, LOG_RETENTION_DAYS, logger_paused
-    
+    global LOG_INTERVAL, LOG_RETENTION_DAYS, THIN_AFTER_DAYS, logger_paused, thinned_through
+
+    config = {}
     if os.path.exists(CONFIG_PATH):
         try:
             with open(CONFIG_PATH, 'r') as f:
@@ -2025,15 +2091,35 @@ def load_config():
                 LOG_INTERVAL = config.get('interval', LOG_INTERVAL)
                 LOG_RETENTION_DAYS = config.get('retention_days', LOG_RETENTION_DAYS)
                 logger_paused = config.get('paused', False)
+                thinned_through = config.get('thinned_through')
                 log.info(f"Loaded config: interval={LOG_INTERVAL}s, retention={LOG_RETENTION_DAYS}d, paused={logger_paused}")
         except Exception as e:
             log.warning(f"Could not load config: {e}")
+
+    if 'thin_after_days' in config:
+        THIN_AFTER_DAYS = int(config['thin_after_days'])
+    else:
+        # First start with this setting. If there is already data, this is
+        # an upgrade: keep full detail until the owner picks a setting, so
+        # nothing is removed without asking.
+        try:
+            conn = get_db()
+            has_data = conn.execute('SELECT 1 FROM positions LIMIT 1').fetchone()
+            conn.close()
+        except Exception:
+            has_data = True
+        if has_data:
+            THIN_AFTER_DAYS = 0
+        save_config()
+    log.info(f"Full detail kept for: {THIN_AFTER_DAYS or 'all'} days")
 
 def save_config():
     """Save runtime config to file."""
     config = {
         'interval': LOG_INTERVAL,
         'retention_days': LOG_RETENTION_DAYS,
+        'thin_after_days': THIN_AFTER_DAYS,
+        'thinned_through': thinned_through,
         'paused': logger_paused
     }
     try:
@@ -2095,6 +2181,7 @@ def api_stats():
     stats['paused'] = logger_paused
     stats['interval'] = LOG_INTERVAL
     stats['retention_days'] = LOG_RETENTION_DAYS
+    stats['thin_after_days'] = THIN_AFTER_DAYS
     stats['last_poll'] = last_poll_time
     stats['last_count'] = last_poll_count
     return jsonify(stats)
@@ -2102,8 +2189,8 @@ def api_stats():
 @app.route('/api/settings', methods=['GET', 'POST', 'OPTIONS'])
 def api_settings():
     """Get or update settings."""
-    global LOG_INTERVAL, LOG_RETENTION_DAYS
-    
+    global LOG_INTERVAL, LOG_RETENTION_DAYS, THIN_AFTER_DAYS
+
     if request.method == 'OPTIONS':
         return '', 204
     
@@ -2111,6 +2198,7 @@ def api_settings():
         return jsonify({
             'interval': LOG_INTERVAL,
             'retention_days': LOG_RETENTION_DAYS,
+            'thin_after_days': THIN_AFTER_DAYS,
             'paused': logger_paused
         })
     
@@ -2128,13 +2216,20 @@ def api_settings():
         if new_retention >= 0:
             LOG_RETENTION_DAYS = new_retention
             log.info(f"Retention updated to {LOG_RETENTION_DAYS} days")
-    
+
+    if 'thin_after_days' in data:
+        new_thin = int(data['thin_after_days'])
+        if new_thin >= 0:
+            THIN_AFTER_DAYS = new_thin
+            log.info(f"Full detail kept for: {THIN_AFTER_DAYS or 'all'} days")
+
     save_config()
     
     return jsonify({
         'success': True,
         'interval': LOG_INTERVAL,
-        'retention_days': LOG_RETENTION_DAYS
+        'retention_days': LOG_RETENTION_DAYS,
+        'thin_after_days': THIN_AFTER_DAYS
     })
 
 @app.route('/api/userconfig', methods=['GET', 'POST', 'OPTIONS'])
@@ -4271,6 +4366,9 @@ def api_system_hardware():
         else:
             hardware['current_tier'] = 'moderate'
 
+    hardware['current_poll_interval'] = LOG_INTERVAL
+    hardware['current_retention'] = LOG_RETENTION_DAYS
+    hardware['current_thin_after_days'] = THIN_AFTER_DAYS
     return jsonify(hardware)
 
 
@@ -5305,6 +5403,9 @@ if __name__ == '__main__':
     # Start dashboard cache thread (calculates all caches immediately, then every 60s)
     cache_thread = threading.Thread(target=update_dashboard_caches, daemon=True)
     cache_thread.start()
+
+    # Thin old positions in the background (does nothing when set to keep all)
+    threading.Thread(target=thinning_loop, daemon=True).start()
 
     # Run initial cleanup
     cleanup_old_records()
