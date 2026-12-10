@@ -3153,41 +3153,53 @@
         
         // Aircraft database lookup system
         const aircraftDbCache = {};  // Cache for loaded prefix files
-        const aircraftDbVersion = 'db-3.14.1678';  // Database version folder
         let aircraftDbLoading = {};  // Track in-progress fetches
         
         // Use proxy path to avoid CORS issues (proxied through dashboard nginx)
         const aircraftDbBaseUrl = '/aircraft-db/';
         
-        // Fetch and cache a hex prefix file
+        // tar1090 renames its database folder on every update, so read the
+        // current name from its index page instead of hardcoding it
+        let aircraftDbFolderPromise = null;
+        function getAircraftDbFolder() {
+            if (!aircraftDbFolderPromise) {
+                aircraftDbFolderPromise = fetch(aircraftDbBaseUrl)
+                    .then(r => r.ok ? r.text() : '')
+                    .then(html => {
+                        const m = html.match(/databaseFolder\s*=\s*"([^"]+)"/);
+                        return m ? m[1] : null;
+                    })
+                    .catch(() => null)
+                    .then(folder => {
+                        if (!folder) aircraftDbFolderPromise = null;  // try again next time
+                        return folder;
+                    });
+            }
+            return aircraftDbFolderPromise;
+        }
+        
+        // Fetch and cache one database file (named by hex prefix)
         async function loadAircraftDbPrefix(prefix) {
-            // Already cached?
             if (aircraftDbCache[prefix]) {
                 return aircraftDbCache[prefix];
             }
-            
-            // Already loading?
             if (aircraftDbLoading[prefix]) {
                 return aircraftDbLoading[prefix];
             }
             
-            // Start loading
             aircraftDbLoading[prefix] = (async () => {
                 try {
-                    const url = `${aircraftDbBaseUrl}${aircraftDbVersion}/${prefix}.js`;
-                    const response = await fetch(url);
+                    const folder = await getAircraftDbFolder();
+                    if (!folder) return {};
+                    const response = await fetch(`${aircraftDbBaseUrl}${folder}/${prefix}.js`);
                     if (!response.ok) {
-                        console.log(`Aircraft DB: ${prefix}.js not found`);
                         aircraftDbCache[prefix] = {};
                         return {};
                     }
                     const data = await response.json();
                     aircraftDbCache[prefix] = data;
-                    console.log(`Aircraft DB: Loaded ${prefix}.js (${Object.keys(data).length} entries)`);
                     return data;
                 } catch (error) {
-                    console.log(`Aircraft DB: Error loading ${prefix}.js:`, error.message);
-                    aircraftDbCache[prefix] = {};
                     return {};
                 } finally {
                     delete aircraftDbLoading[prefix];
@@ -3197,16 +3209,26 @@
             return aircraftDbLoading[prefix];
         }
         
+        // Find the file that holds this hex. Big prefixes are split into
+        // child files ("4" -> "40", "48", "4B"), listed in "children".
+        async function findAircraftDbFile(hex) {
+            let prefix = hex.substring(0, 1);
+            let db = await loadAircraftDbPrefix(prefix);
+            while (db.children && db.children.includes(hex.substring(0, prefix.length + 1))) {
+                prefix = hex.substring(0, prefix.length + 1);
+                db = await loadAircraftDbPrefix(prefix);
+            }
+            return { prefix, db };
+        }
+        
         // Look up aircraft by hex code
         // Returns: { reg: 'N12345', type: 'B738', desc: 'BOEING 737-800' } or null
         async function lookupAircraft(hex) {
             if (!hex || hex.length < 6) return null;
+            hex = hex.toUpperCase();
             
-            const prefix = hex.substring(0, 2).toUpperCase();
-            const suffix = hex.substring(2).toUpperCase();
-            
-            const db = await loadAircraftDbPrefix(prefix);
-            const entry = db[suffix];
+            const { prefix, db } = await findAircraftDbFile(hex);
+            const entry = db[hex.substring(prefix.length)];
             
             if (entry && Array.isArray(entry)) {
                 return {
@@ -3218,10 +3240,29 @@
             return null;
         }
         
+        // Synchronous lookup from files already loaded. Returns the raw entry
+        // [registration, type, flags, description] or null, and starts loading
+        // the right file in the background if it is not cached yet.
+        function getCachedAircraftEntry(hex) {
+            if (!hex || hex.length < 6) return null;
+            hex = hex.toUpperCase();
+            let prefix = hex.substring(0, 1);
+            let db = aircraftDbCache[prefix];
+            while (db && db.children && db.children.includes(hex.substring(0, prefix.length + 1))) {
+                prefix = hex.substring(0, prefix.length + 1);
+                db = aircraftDbCache[prefix];
+            }
+            if (!db) {
+                findAircraftDbFile(hex);
+                return null;
+            }
+            const entry = db[hex.substring(prefix.length)];
+            return Array.isArray(entry) ? entry : null;
+        }
+        
         // Batch preload database prefixes for visible aircraft
         async function preloadAircraftDb(hexCodes) {
-            const prefixes = [...new Set(hexCodes.map(h => h.substring(0, 2).toUpperCase()))];
-            await Promise.all(prefixes.map(p => loadAircraftDbPrefix(p)));
+            await Promise.all(hexCodes.map(h => findAircraftDbFile(h.toUpperCase())));
         }
         
         // Simple in-memory cache for quick synchronous lookups after first load
@@ -4193,11 +4234,8 @@
                     // Aircraft type lookup - check our database cache first
                     let type = '—';
                     if (hex && hex.length >= 6) {
-                        const prefix = hex.substring(0, 2).toUpperCase();
-                        const suffix = hex.substring(2).toUpperCase();
-                        const db = aircraftDbCache[prefix];
-                        if (db && db[suffix]) {
-                            const entry = db[suffix];
+                        const entry = getCachedAircraftEntry(hex);
+                        if (entry) {
                             // entry = [registration, type_code, flag, description]
                             type = entry[1] || '—';  // Type code (e.g., B738, A321)
                         }
@@ -4557,11 +4595,8 @@
                     let type = ac.aircraft_type || '—';
                     let registration = null;
                     if (ac.icao && ac.icao.length >= 6) {
-                        const prefix = ac.icao.substring(0, 2).toUpperCase();
-                        const suffix = ac.icao.substring(2).toUpperCase();
-                        const db = aircraftDbCache[prefix];
-                        if (db && db[suffix]) {
-                            const entry = db[suffix];
+                        const entry = getCachedAircraftEntry(ac.icao);
+                        if (entry) {
                             if (!ac.aircraft_type && entry[1]) type = entry[1];
                             if (entry[0]) registration = entry[0];
                         }
@@ -4759,11 +4794,8 @@
                 let dbType = data.aircraft_type;
                 let dbDescription = null;
                 if (icao && icao.length >= 6) {
-                    const prefix = icao.substring(0, 2).toUpperCase();
-                    const suffix = icao.substring(2).toUpperCase();
-                    const db = aircraftDbCache[prefix];
-                    if (db && db[suffix]) {
-                        const entry = db[suffix];
+                    const entry = getCachedAircraftEntry(icao);
+                    if (entry) {
                         registration = entry[0] || null;
                         if (!dbType && entry[1]) dbType = entry[1];
                         dbDescription = entry[3] || null;
@@ -5119,11 +5151,8 @@
             // Get database info
             let registration = null;
             let dbType = type;
-            const prefix = icao.substring(0, 2).toUpperCase();
-            const suffix = icao.substring(2).toUpperCase();
-            const db = aircraftDbCache[prefix];
-            if (db && db[suffix]) {
-                const entry = db[suffix];
+            const entry = getCachedAircraftEntry(icao);
+            if (entry) {
                 if (entry[0]) registration = entry[0];
                 if (entry[1] && !type) dbType = entry[1];
             }
@@ -9531,11 +9560,9 @@
 
             // Check aircraft DB for registration
             var reg = '';
-            if (typeof aircraftDbCache !== 'undefined') {
-                var prefix = icao.substring(0, 2).toUpperCase();
-                var suffix = icao.substring(2).toUpperCase();
-                var db = aircraftDbCache[prefix];
-                if (db && db[suffix] && db[suffix][0]) reg = db[suffix][0];
+            if (typeof getCachedAircraftEntry === 'function') {
+                var entry = getCachedAircraftEntry(icao);
+                if (entry && entry[0]) reg = entry[0];
             }
 
             var html = '<div style="font-size:13px;line-height:1.6;min-width:180px;">' +
