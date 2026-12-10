@@ -5,6 +5,23 @@ All notable changes to EasyADSB will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.4.6] - 2026-12-10
+
+### Added
+
+- **MLAT privacy option** in setup: choose whether your station is hidden on public MLAT maps. It is on by default and applies to all five MLAT networks. Reconfigure keeps your current choice
+
+### Fixed
+
+- **MLAT port clash**: every MLAT client asked for the same results port (39008), so only the first one got it and the others logged "Address already in use". Results already reach readsb another way, so the extra port is removed. Setup removes it from existing installs automatically
+- **Aircraft registration and type** never showed on the dashboard. tar1090 renames its aircraft database folder on every update and splits busy ranges into smaller files, so every lookup failed. The dashboard now asks tar1090 for the current folder and follows the split files
+- **Flight logger** was not rebuilt when updating from the second update option, so it stayed on the old version
+- **Setup header** shows the installed version instead of a fixed number
+
+### Upgrading from 1.4.5
+
+Run `./setup.sh` and pick **Update**, then run `./setup.sh` once more when it says setup.sh was updated. The second run removes the old MLAT port from your settings and restarts the feeder. Your MLAT privacy setting stays as it is until you run Reconfigure.
+
 ## [1.4.5] - 2026-12-09
 
 ### Added

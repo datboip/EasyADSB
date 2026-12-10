@@ -22,7 +22,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>EasyADSB Dashboard v1.4.5</title>
+    <title>EasyADSB Dashboard v1.4.6</title>
     <!-- Leaflet CSS/JS for custom map -->
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
@@ -2788,7 +2788,7 @@
 
         <!-- Version Footer -->
         <div class="footer">
-            EasyADSB <span id="footer-version">v1.4.5</span> |
+            EasyADSB <span id="footer-version">v1.4.6</span> |
             <a href="https://github.com/datboip/easyadsb" target="_blank">⭐ GitHub</a> | 
             Built with <a href="https://github.com/sdr-enthusiasts/docker-adsb-ultrafeeder" target="_blank">ultrafeeder</a>
         </div>
@@ -6393,7 +6393,7 @@
         // Check for updates
         async function checkForUpdates() {
             // Fetch current version from logger API
-            let CURRENT_VERSION = '1.4.5';
+            let CURRENT_VERSION = '1.4.6';
             try {
                 const sysResponse = await fetch(`http://${location.hostname}:${LOGGER_PORT}/api/system`);
                 if (sysResponse.ok) {

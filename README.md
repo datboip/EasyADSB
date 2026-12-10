@@ -1,14 +1,14 @@
 # EasyADSB
 
-**Turn a Raspberry Pi into a multi-feed ADS-B tracker in minutes.**
+**Your own flight logbook on a Raspberry Pi, feeding eight tracking networks at the same time.**
 
-One command. Seven flight networks. A dashboard you'll actually want to look at.
+One command. Every plane that flies over, saved on your Pi. A dashboard you'll actually want to look at.
 
 ![EasyADSB Dashboard](screenshots/dashboard-hero.png)
 
 ## What It Does
 
-EasyADSB sets up your Raspberry Pi + RTL-SDR dongle to feed aircraft data to **eight tracking networks** at once, with a custom dashboard for monitoring everything.
+Most feeder setups send your data out and keep nothing. EasyADSB feeds **eight tracking networks** at once and also logs every aircraft you receive to a local database, so you get your own history, stats, leaderboard and replay on top of the live map.
 
 | Network | Type |
 |---------|------|
@@ -88,6 +88,12 @@ Live indicators for all seven services. Collapsible cards, direct links to your 
 - Internet connection (Ethernet recommended)
 
 ## What's New
+
+### v1.4.6 - MLAT Fixes, Aircraft Lookup, Update Fixes
+- MLAT clients no longer fight over the same port
+- New setup option to hide your station on public MLAT maps
+- Registration and aircraft type show up on the dashboard again
+- The flight logger now updates with either update option
 
 ### v1.4.5 - Real Feed Status, New Cards, Dashboard Fixes
 - Each feed card now shows its own live connection status
