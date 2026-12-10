@@ -233,6 +233,20 @@
             color: white;
         }
 
+        .storage-warning {
+            margin-bottom: 20px;
+            padding: 14px 18px;
+            border-radius: 12px;
+            border-left: 4px solid #f59e0b;
+            background: rgba(245, 158, 11, 0.12);
+            color: var(--text-primary);
+            font-size: 0.92em;
+            line-height: 1.5;
+        }
+        .storage-warning.critical {
+            border-left-color: #ef4444;
+            background: rgba(239, 68, 68, 0.12);
+        }
         .status-neutral {
             background: #64748b;
             color: white;
@@ -1868,6 +1882,9 @@
             <h1 style="font-size: 1.8em; margin-bottom: 5px;">✈️ EasyADSB Dashboard</h1>
             <p style="font-size: 0.95em;">Monitor your aircraft tracking feeds</p>
         </div>
+
+        <!-- Shown by loadLoggerStats() when the disk is getting full -->
+        <div id="storage-warning" class="storage-warning" role="alert" style="display: none;"></div>
 
         <!-- Feed Status Section -->
         <div class="card" id="feeders-section" style="margin-bottom: 20px;">
@@ -6645,6 +6662,43 @@
             }
         }
         
+        function formatStorage(mb) {
+            if (mb == null || isNaN(mb)) return '-';
+            return mb >= 1024 ? `${(mb / 1024).toFixed(1)} GB` : `${Math.round(mb)} MB`;
+        }
+
+        // The logger starts deleting the oldest positions below this much free space
+        const LOGGER_MIN_FREE_MB = 500;
+
+        function updateStorageWarning(freeMB, totalMB, mbPerDay, retentionDays) {
+            const el = document.getElementById('storage-warning');
+            if (!el || freeMB == null) return;
+
+            const usable = Math.max(0, freeMB - LOGGER_MIN_FREE_MB);
+            const daysLeft = mbPerDay > 0 ? usable / mbPerDay : Infinity;
+            // With a retention limit the database stops growing once it is full,
+            // so only warn about the time left if that comes before the limit
+            const outgrowsDisk = !retentionDays || daysLeft < retentionDays;
+            const lowPercent = totalMB > 0 && freeMB / totalMB < 0.10;
+
+            let level = null;
+            if (freeMB < 2048 || (outgrowsDisk && daysLeft < 7)) level = 'critical';
+            else if (lowPercent || (outgrowsDisk && daysLeft < 30)) level = 'warning';
+
+            if (!level) {
+                el.style.display = 'none';
+                return;
+            }
+
+            const timeLeft = outgrowsDisk && isFinite(daysLeft)
+                ? ` At the current rate that lasts about ${Math.max(0, Math.floor(daysLeft))} more days.`
+                : '';
+            el.className = 'storage-warning' + (level === 'critical' ? ' critical' : '');
+            el.innerHTML = `<strong>💾 Storage is getting low: ${formatStorage(freeMB)} free.</strong>${timeLeft}
+                Lower <em>Retention</em> in Settings or free up space. Below ${LOGGER_MIN_FREE_MB} MB free, the flight logger deletes the oldest flights on its own.`;
+            el.style.display = 'block';
+        }
+
         async function loadLoggerStats() {
             if (!loggerAvailable) return;
             
@@ -6656,7 +6710,7 @@
                 document.getElementById('logger-total').textContent = formatNumber(stats.total_positions);
                 document.getElementById('logger-aircraft').textContent = formatNumber(stats.unique_aircraft);
                 document.getElementById('logger-flights').textContent = formatNumber(stats.unique_flights);
-                document.getElementById('logger-storage').textContent = `${stats.storage_mb} MB`;
+                document.getElementById('logger-storage').textContent = formatStorage(stats.storage_mb);
                 
                 // Update settings dropdowns (in Settings section)
                 const intervalEl = document.getElementById('settings-interval');
@@ -6683,19 +6737,20 @@
                 const usedPercent = totalMB > 0 ? (usedMB / totalMB * 100) : 0;
                 
                 document.getElementById('logger-storage-bar').style.width = `${Math.min(usedPercent, 100)}%`;
-                document.getElementById('logger-storage-text').textContent = `${usedMB} MB / ${(freeMB / 1024).toFixed(1)} GB free`;
+                document.getElementById('logger-storage-text').textContent = `${formatStorage(usedMB)} used, ${formatStorage(freeMB)} free`;
                 
                 // Estimate future storage
+                let mbPerDay = null;
                 if (stats.total_positions > 0 && stats.oldest_record && stats.newest_record) {
                     const oldestDate = new Date(stats.oldest_record);
                     const newestDate = new Date(stats.newest_record);
                     const daysCovered = Math.max(1, (newestDate - oldestDate) / (1000 * 60 * 60 * 24));
-                    const mbPerDay = usedMB / daysCovered;
-                    const estimate30Days = (mbPerDay * 30).toFixed(0);
-                    document.getElementById('logger-estimate').textContent = `~${mbPerDay.toFixed(1)} MB/day • Est. 30 days: ~${estimate30Days} MB`;
+                    mbPerDay = usedMB / daysCovered;
+                    document.getElementById('logger-estimate').textContent = `~${mbPerDay.toFixed(1)} MB/day • Est. 30 days: ~${formatStorage(mbPerDay * 30)}`;
                 } else {
                     document.getElementById('logger-estimate').textContent = 'Collecting data to estimate storage...';
                 }
+                updateStorageWarning(freeMB, stats.disk_total_mb, mbPerDay, stats.retention_days);
                 
                 // Update date range
                 if (stats.oldest_record && stats.newest_record) {
@@ -6713,7 +6768,7 @@
                     loggerSummary.innerHTML = `
                         <span class="summary-pill">📍 ${formatNumber(stats.total_positions)} positions</span>
                         <span class="summary-pill">✈️ ${formatNumber(stats.unique_aircraft)} aircraft</span>
-                        <span class="summary-pill">💾 ${stats.storage_mb} MB</span>`;
+                        <span class="summary-pill">💾 ${formatStorage(stats.storage_mb)}</span>`;
                 }
                 
             } catch (error) {
