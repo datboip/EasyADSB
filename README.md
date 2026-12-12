@@ -89,6 +89,12 @@ Live indicators for all seven services. Collapsible cards, direct links to your 
 
 ## What's New
 
+### v1.5.0 - Storage Update
+- Much less SD card wear: temp files in RAM, logger writes in batches
+- New setting to thin old flight data and save about 90% of its space
+- Storage warning before your disk fills up
+- Real RadarBox status, impossible top speeds fixed
+
 ### v1.4.6 - MLAT Fixes, Aircraft Lookup, Update Fixes
 - MLAT clients no longer fight over the same port
 - New setup option to hide your station on public MLAT maps

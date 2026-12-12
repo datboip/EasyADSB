@@ -5,6 +5,31 @@ All notable changes to EasyADSB will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.5.0] - 2026-12-12
+
+Storage Update: far fewer writes to the SD card, and a way to keep a long flight history without filling the disk.
+
+### Added
+
+- **Thin old flight data**: new **Full Detail For** setting (7, 14, 30 or 90 days, or Always). Positions older than that keep one per aircraft per minute instead of one every few seconds, which saves about 90% of their space. Every flight, aircraft and record is kept, and emergency squawks keep full detail. It runs in the background one hour of data at a time. New installs start at 30 days. Existing installs start at Always so nothing is removed until you choose, and the dashboard asks before thinning starts
+- **Storage warning** on the dashboard when free space runs low, or when the database will fill the disk before Retention starts removing old data
+- **Real RadarBox status**: the RadarBox card reads rbfeeder's own upload count and shows Broadcasting or Not sending, instead of a gray Running badge
+
+### Changed
+
+- **Much less SD card wear**: piaware and RadarBox temp files now live in RAM (about 93% fewer writes with no traffic), and the flight logger saves in batches every 30 seconds and skips positions that did not change (about 70% fewer logger writes in daytime traffic)
+- **Hardware Guide** shows your real settings instead of defaults. **Apply Recommended Settings** asks first when it would shorten Retention and delete old flights
+
+### Fixed
+
+- **Impossible top speeds**: garbled messages now and then report speeds no aircraft can reach (one station's Fastest record was a kit plane at 4,087 kt). These readings are now ignored, old ones are cleaned once when the logger starts, and the Fastest record is recalculated
+- **Local Map card** stayed on Checking when no aircraft were in range. It now says No aircraft
+- **Logger startup message** showed v1.4.1
+
+### Upgrading from 1.4.6
+
+Run `./setup.sh` and pick **Update**. The logger is rebuilt and the feeders restart with their new settings. The first logger start cleans old speed glitches, which can take a minute on a large database. On existing installs Full Detail For starts at Always; pick a number of days in Settings to start thinning.
+
 ## [1.4.6] - 2026-12-10
 
 ### Added
