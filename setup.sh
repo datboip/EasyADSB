@@ -2181,7 +2181,7 @@ RADARBOX_KEY=$RADARBOX_KEY
 RADARBOX_SERIAL=$RADARBOX_SERIAL
 PIAWARE_FEEDER_ID=$PIAWARE_FEEDER_ID
 
-ULTRAFEEDER_CONFIG=adsb,feed.adsbexchange.com,30004,beast_reduce_plus_out,uuid=${ADSBX_UUID};adsb,in.adsb.lol,30004,beast_reduce_plus_out;adsb,feed.adsb.fi,30004,beast_reduce_plus_out;adsb,feed.planespotters.net,30004,beast_reduce_plus_out;adsb,feed.theairtraffic.com,30004,beast_reduce_plus_out;mlat,feed.adsbexchange.com,31090,uuid=${ADSBX_UUID}${MLAT_OPTS};mlat,in.adsb.lol,31090,uuid=${MULTIFEEDER_UUID}${MLAT_OPTS};mlat,feed.adsb.fi,31090${MLAT_OPTS};mlat,mlat.planespotters.net,31090${MLAT_OPTS};mlat,feed.theairtraffic.com,31090${MLAT_OPTS}
+ULTRAFEEDER_CONFIG=adsb,feed.adsbexchange.com,30004,beast_reduce_plus_out,uuid=${ADSBX_UUID};adsb,in.adsb.lol,30004,beast_reduce_plus_out;adsb,feed.adsb.fi,30004,beast_reduce_plus_out;adsb,feed.planespotters.net,30004,beast_reduce_plus_out;adsb,feed.theairtraffic.com,30004,beast_reduce_plus_out;adsb,feed.ulsterradar.com,30004,beast_reduce_plus_out;mlat,feed.adsbexchange.com,31090,uuid=${ADSBX_UUID}${MLAT_OPTS};mlat,in.adsb.lol,31090,uuid=${MULTIFEEDER_UUID}${MLAT_OPTS};mlat,feed.adsb.fi,31090${MLAT_OPTS};mlat,mlat.planespotters.net,31090${MLAT_OPTS};mlat,feed.theairtraffic.com,31090${MLAT_OPTS};mlat,mlat.ulsterradar.com,31092${MLAT_OPTS}
 
 # Port Configuration
 DASHBOARD_PORT=$DASHBOARD_PORT
@@ -2363,6 +2363,7 @@ JSEOF
     echo "    • https://adsb.lol/"
     echo "    • https://flightaware.com/adsb/stats/"
     echo "    • https://theairtraffic.com/myip"
+    echo "    • https://ulsterradar.com/receivers"
     echo ""
     echo "  📊 Check if everything is working:"
     echo "    docker compose ps"
