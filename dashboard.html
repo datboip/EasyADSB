@@ -6883,14 +6883,20 @@
                 note.style.display = 'none';
                 return;
             }
-            let text = '⚠️ <strong>Not recommended.</strong> Keeping full detail forever uses about 10x more space than thinned data, and the database keeps growing.';
-            if (loggerMbPerDay > 0 && loggerFreeMB > 0) {
-                const months = loggerFreeMB / loggerMbPerDay / 30;
+            const months = (loggerMbPerDay > 0 && loggerFreeMB > 0) ? loggerFreeMB / loggerMbPerDay / 30 : null;
+            // Plenty of room: just the facts. Little room (or unknown): a real warning
+            const plenty = months !== null && months >= 12;
+            let text = plenty
+                ? '💡 Keeping full detail forever uses about 10x more space than thinned data.'
+                : '⚠️ <strong>Not recommended.</strong> Keeping full detail forever uses about 10x more space than thinned data, and the database keeps growing.';
+            if (months !== null) {
                 text += months >= 24
                     ? ` At your current rate (${loggerMbPerDay.toFixed(0)} MB/day) your free space lasts about ${Math.floor(months / 12)} years.`
                     : ` At your current rate (${loggerMbPerDay.toFixed(0)} MB/day) your free space lasts about ${Math.max(1, Math.round(months))} months.`;
             }
             note.innerHTML = text;
+            note.style.background = plenty ? 'rgba(59, 130, 246, 0.12)' : 'rgba(245, 158, 11, 0.12)';
+            note.style.color = plenty ? '#60a5fa' : '#f59e0b';
             note.style.display = 'block';
         }
 
