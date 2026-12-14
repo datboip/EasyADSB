@@ -18,6 +18,7 @@ Most feeder setups send your data out and keep nothing. EasyADSB feeds **eight t
 | FlightRadar24 | Worldwide tracker |
 | RadarBox | Aviation data platform |
 | TheAirTraffic | Community flight tracking network |
+| Ulster Radar | Independent flight and ship tracking network |
 | adsb.fi | Community run, unfiltered tracking |
 | Planespotters | Aircraft photos and fleet database |
 | tar1090 | Your own local map |
