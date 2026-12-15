@@ -93,6 +93,8 @@ Live indicators for all seven services. Collapsible cards, direct links to your 
 ### v1.5.1 - Ulster Radar Feed
 - New feed: Ulster Radar (ADS-B + MLAT, no sign-up), thanks to @bf22
 - Ulster Radar card and live status on the dashboard
+- Setup offers any community feed an older install is missing
+- Security fixes for the backup service. Please update
 
 ### v1.5.0 - Storage Update
 - Much less SD card wear: temp files in RAM, logger writes in batches

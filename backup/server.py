@@ -4,15 +4,16 @@ EasyADSB Backup Service
 Simple API to create and download backups for migration
 """
 
+import ipaddress
 import os
 import subprocess
 from datetime import datetime
 from pathlib import Path
-from flask import Flask, jsonify, send_file
-from flask_cors import CORS
+from urllib.parse import urlsplit
+
+from flask import Flask, jsonify, request, send_file
 
 app = Flask(__name__)
-CORS(app)  # Allow dashboard to call this API
 
 # Paths
 BACKUP_DIR = Path("/backups")
@@ -22,13 +23,69 @@ DATA_DIR = Path("/data")
 BACKUP_DIR.mkdir(exist_ok=True)
 
 
+def origin_allowed(origin, host):
+    """Only pages served from this same Pi (any port) may call the API."""
+    try:
+        o = urlsplit(origin)
+        own = urlsplit("//" + (host or "")).hostname
+    except ValueError:
+        return False
+    return o.scheme in ("http", "https") and o.hostname is not None and o.hostname == own
+
+
+HOME_SUFFIXES = (".local", ".lan", ".home", ".home.arpa", ".internal", ".localdomain",
+                 ".intranet", ".private", ".fritz.box", ".ts.net")
+
+
+def host_allowed(host):
+    """Answer only to an IP, a plain device name or a home-network name.
+
+    Add other names (for example your own domain) to BACKUP_ALLOWED_HOSTS, comma separated.
+    """
+    try:
+        name = urlsplit("//" + (host or "")).hostname
+        urlsplit("//" + (host or "")).port
+    except ValueError:
+        return False
+    name = (name or "").rstrip(".")
+    if not name:
+        return False
+    extra = {h.strip().lower() for h in os.environ.get("BACKUP_ALLOWED_HOSTS", "").split(",") if h.strip()}
+    if name == "localhost" or name in extra:
+        return True
+    try:
+        ipaddress.ip_address(name)
+        return True
+    except ValueError:
+        pass
+    return "." not in name or name.endswith(HOME_SUFFIXES)
+
+
+@app.before_request
+def refuse_other_sites():
+    if not host_allowed(request.host):
+        return jsonify({"error": "Open the dashboard by the Pi's address or name, or add this name to BACKUP_ALLOWED_HOSTS"}), 403
+    origin = request.headers.get("Origin")
+    if origin and not origin_allowed(origin, request.host):
+        return jsonify({"error": "Not allowed from this site"}), 403
+
+
+@app.after_request
+def allow_own_dashboard(resp):
+    origin = request.headers.get("Origin")
+    if origin and origin_allowed(origin, request.host):
+        resp.headers["Access-Control-Allow-Origin"] = origin
+        resp.headers["Vary"] = "Origin"
+    return resp
+
+
 @app.route("/api/backup/status")
 def status():
     """Check if backup service is running"""
     return jsonify({"status": "ok", "service": "easyadsb-backup"})
 
 
-@app.route("/api/backup/create/<backup_type>", methods=["POST", "GET"])
+@app.route("/api/backup/create/<backup_type>", methods=["POST"])
 def create_backup(backup_type):
     """Create a backup - config, logs, or full"""
     try:

@@ -7222,9 +7222,8 @@
 
                 clearInterval(progressInterval);
 
-                if (!response.ok) throw new Error('Backup service not available. Make sure the backup container is running.');
-
-                const data = await response.json();
+                const data = await response.json().catch(() => ({}));
+                if (!response.ok) throw new Error(data.error || 'Backup service not available. Make sure the backup container is running.');
 
                 if (data.success) {
                     progressBar.style.width = '100%';
@@ -7237,7 +7236,7 @@
                         const sizeMB = (data.size / 1024 / 1024).toFixed(1);
                         document.getElementById('backup-size').textContent = `${data.filename} (${sizeMB} MB)`;
                         document.getElementById('backup-download-link').href = `http://${location.hostname}:${BACKUP_PORT}${data.download_url}`;
-                        document.getElementById('backup-path').textContent = `/home/skynet/easyadsb/backups/${data.filename}`;
+                        document.getElementById('backup-path').textContent = `backups/${data.filename} in your EasyADSB folder`;
                     }, 500);
                 } else {
                     throw new Error(data.error || 'Backup failed');

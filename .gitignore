@@ -40,6 +40,8 @@ Thumbs.db
 
 # Backup files
 *.backup
+.env.backup*
+backups/
 *.bak
 *.tmp
 

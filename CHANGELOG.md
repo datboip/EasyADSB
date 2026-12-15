@@ -5,21 +5,24 @@ All notable changes to EasyADSB will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [1.5.1] - 2026-12-14
+## [1.5.1] - 2026-12-15
 
 ### Added
 
 - **Ulster Radar feed**: EasyADSB now feeds [Ulster Radar](https://ulsterradar.com) (ADS-B + MLAT) through ultrafeeder, with its own card and live status on the dashboard. No account or key needed, and the MLAT privacy setting applies to it like the other feeds. Check your feed at https://ulsterradar.com/receivers. *Contributed by [@bf22](https://github.com/bf22) in [#4](https://github.com/datboip/EasyADSB/pull/4)*
 
+### Fixed
+
+- **Security fixes for the backup service.** Please update
+- **Local containers are rebuilt on every Update and Reconfigure** from now on, even when the Flight Logger is off
+- **Setup's settings backups and the `backups/` folder are now ignored by git**
+- **Older installs are offered every community feed.** TheAirTraffic (1.4.x) and adsb.fi and Planespotters (1.2.1) only reached new installs unless you edited `.env` by hand. Setup now asks once about each one your install is missing, and Reconfigure keeps any you said no to
+
 ### Upgrading from 1.5.0
 
-Run `./setup.sh` and pick **Update** to get the new dashboard card. Existing installs keep their current `.env`, so two entries need adding by hand to start feeding Ulster Radar. Append this to the end of the `ULTRAFEEDER_CONFIG=` line in `.env`:
+Run `./setup.sh` and pick **Update**, then run `./setup.sh` once more. The second run asks whether to add Ulster Radar (and any other community feed your install is missing), keeps your MLAT privacy choice, and saves a backup of your `.env` first. Your answer is remembered, so you're only asked once.
 
-```
-;adsb,feed.ulsterradar.com,30004,beast_reduce_plus_out;mlat,mlat.ulsterradar.com,31092
-```
-
-If you turned on the MLAT privacy option during setup, add `,--privacy` to the end of the mlat entry. Then run `docker compose up -d` to restart with the new feed.
+If you open the dashboard by your own domain name, add it to `BACKUP_ALLOWED_HOSTS` in `.env` so backups keep working.
 
 ## [1.5.0] - 2026-12-12
 

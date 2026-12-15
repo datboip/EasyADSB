@@ -159,6 +159,8 @@ services:
     build: ./backup
     container_name: easyadsb-backup
     restart: unless-stopped
+    environment:
+      - BACKUP_ALLOWED_HOSTS=${BACKUP_ALLOWED_HOSTS:-}
     ports:
       - "${BACKUP_PORT:-8085}:8085"
     volumes:
@@ -166,6 +168,8 @@ services:
       - ./dashboard-config.js:/config/dashboard-config.js:ro
       - /opt/adsb:/data:ro
       - ./backups:/backups
+      # run the code from the repo, so an update reaches it without a rebuild
+      - ./backup:/app:ro
 
 volumes:
   radarbox-logs:

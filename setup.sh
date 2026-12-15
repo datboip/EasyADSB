@@ -121,6 +121,70 @@ if [ -f ".env" ] && grep -q ',31090,39008' .env; then
     echo ""
 fi
 
+# Offer community feeds that older installs are missing (adsb.fi and Planespotters
+# from 1.2.1, TheAirTraffic from 1.4.x, Ulster Radar from 1.5.1). Asks once per feed.
+if [ -f ".env" ] && grep -q '^ULTRAFEEDER_CONFIG=' .env; then
+    if [ ! -w ".env" ]; then
+        echo -e "${YELLOW}⚠${NC} Can't write to .env, so no new feeds were offered. Run ./setup.sh without sudo."
+        echo ""
+    elif [ "$(grep -c '^ULTRAFEEDER_CONFIG=' .env)" != "1" ] || \
+         ! grep '^ULTRAFEEDER_CONFIG=' .env | grep -qE '^ULTRAFEEDER_CONFIG=("?)[^"'"'"'[:space:]]*[A-Za-z0-9._=-]\1'$'\r''?$'; then
+        echo -e "${YELLOW}⚠${NC} Couldn't read the feed list in .env, so no new feeds were offered."
+        echo "  Run ./setup.sh and choose Reconfigure to get the current feeds."
+        echo ""
+    else
+        FEED_MLAT_OPTS=""
+        grep '^ULTRAFEEDER_CONFIG=' .env | grep -q -- '--privacy' && FEED_MLAT_OPTS=",--privacy"
+        FEEDS_ADDED=""
+        FEEDS_BACKED_UP=false
+        for FEED in \
+            "adsb.fi|feed.adsb.fi|adsb,feed.adsb.fi,30004,beast_reduce_plus_out;mlat,feed.adsb.fi,31090" \
+            "Planespotters|planespotters.net|adsb,feed.planespotters.net,30004,beast_reduce_plus_out;mlat,mlat.planespotters.net,31090" \
+            "TheAirTraffic|theairtraffic.com|adsb,feed.theairtraffic.com,30004,beast_reduce_plus_out;mlat,feed.theairtraffic.com,31090" \
+            "Ulster Radar|ulsterradar.com|adsb,feed.ulsterradar.com,30004,beast_reduce_plus_out;mlat,mlat.ulsterradar.com,31092"; do
+            FEED_NAME="${FEED%%|*}"; FEED_REST="${FEED#*|}"
+            FEED_KEY="${FEED_REST%%|*}"; FEED_ENTRIES="${FEED_REST#*|}"
+            # Already fed, or already answered
+            grep '^ULTRAFEEDER_CONFIG=' .env | grep -qF "$FEED_KEY" && continue
+            grep -qE "^# ${FEED_KEY//./\\.}( was added|: you chose)" .env && continue
+            FEED_ANSWER="?"
+            while true; do
+                printf "New feed available: %s (free, no sign-up). Add it? [Y/n] " "$FEED_NAME"
+                # No answer (not run from a terminal): ask again next time
+                read -r FEED_ANSWER || { echo ""; FEED_ANSWER=""; break 2; }
+                case "$FEED_ANSWER" in
+                    ""|[Yy]|[Yy][Ee][Ss]) FEED_ANSWER=y; break ;;
+                    [Nn]|[Nn][Oo]) FEED_ANSWER=n; break ;;
+                    *) echo "  Please answer y or n." ;;
+                esac
+            done
+            if [ "$FEEDS_BACKED_UP" = false ]; then
+                cp .env ".env.backup.$(date +%Y%m%d_%H%M%S)-feeds"
+                FEEDS_BACKED_UP=true
+            fi
+            [ -n "$(tail -c1 .env)" ] && echo "" >> .env
+            if [ "$FEED_ANSWER" = n ]; then
+                echo "# $FEED_KEY: you chose not to feed $FEED_NAME. Delete this line to be asked again." >> .env
+            else
+                sed -i -E "/^ULTRAFEEDER_CONFIG=/ s#(\"?)\r?\$#;${FEED_ENTRIES}${FEED_MLAT_OPTS}\1#" .env
+                echo "# $FEED_KEY was added by setup. To stop feeding $FEED_NAME, remove its two entries above; setup won't add them back." >> .env
+                FEEDS_ADDED="${FEEDS_ADDED:+$FEEDS_ADDED, }$FEED_NAME"
+            fi
+        done
+        if [ "$FEEDS_BACKED_UP" = true ] && command -v docker &> /dev/null; then
+            # .env is mounted as a single file, so restart to show the backup service the new copy
+            docker ps --format '{{.Names}}' 2>/dev/null | grep -q '^easyadsb-backup$' && { docker compose restart backup > /dev/null 2>&1 || true; }
+        fi
+        if [ -n "$FEEDS_ADDED" ]; then
+            echo -e "${GREEN}✓${NC} Added: $FEEDS_ADDED (backup of .env saved)"
+            if command -v docker &> /dev/null && docker ps --format '{{.Names}}' 2>/dev/null | grep -q '^ultrafeeder$'; then
+                docker compose up -d ultrafeeder > /dev/null 2>&1 && echo -e "${GREEN}✓${NC} Restarted ultrafeeder with the new feeds"
+            fi
+            echo ""
+        fi
+    fi
+fi
+
 # Check for existing .env
 if [ -f ".env" ]; then
     echo -e "${GREEN}✓${NC} Found existing .env file."
@@ -277,6 +341,8 @@ JSEOF
                 if [ -z "$OLD_MLAT_PRIVACY" ]; then
                     grep -q -- '--privacy' .env && OLD_MLAT_PRIVACY=true || OLD_MLAT_PRIVACY=false
                 fi
+                OLD_DECLINED_FEEDS=$(grep -E '^# [a-z0-9.]+: you chose not to feed ' .env || true)
+                OLD_BACKUP_HOSTS=$(grep '^BACKUP_ALLOWED_HOSTS=' .env | cut -d'=' -f2- || true)
                 OLD_ADSBX=$(grep "^ADSBX_UUID=" .env | cut -d'=' -f2)
                 OLD_MULTI=$(grep "^MULTIFEEDER_UUID=" .env | cut -d'=' -f2)
                 OLD_RB=$(grep "^RADARBOX_KEY=" .env | cut -d'=' -f2)
@@ -847,7 +913,7 @@ JSEOF
                 if [ "$LOG_ENABLED" = "true" ] && [ -d "logger" ]; then
                     docker compose --profile logging up -d --build
                 else
-                    docker compose up -d
+                    docker compose up -d --build
                 fi
                 # dashboard.html is a single-file mount, so restart to serve the new copy
                 docker compose restart dashboard > /dev/null 2>&1
@@ -1186,7 +1252,7 @@ if [[ ! $REPLY =~ ^[Yy]$ ]]; then
             echo "  Updating Docker Images"
             echo "════════════════════════════════════════════════════════════════════════════════"
             docker compose pull
-            docker compose up -d
+            docker compose up -d --build
             echo "✓ Images updated and services restarted"
             exit 0
             ;;
@@ -1302,7 +1368,7 @@ JSEOF
                 if [ "$LOG_ENABLED" = "true" ] && [ -d "logger" ]; then
                     docker compose --profile logging up -d --build
                 else
-                    docker compose up -d
+                    docker compose up -d --build
                 fi
                 # dashboard.html is a single-file mount, so restart to serve the new copy
                 docker compose restart dashboard > /dev/null 2>&1
@@ -2192,6 +2258,18 @@ LOG_ENABLED=$LOG_ENABLED
 LOG_INTERVAL=$LOG_INTERVAL
 LOG_RETENTION_DAYS=$LOG_RETENTION_DAYS
 EOF
+# Keep extra names for the backup service
+if [ -n "${OLD_BACKUP_HOSTS:-}" ]; then
+    echo "BACKUP_ALLOWED_HOSTS=$OLD_BACKUP_HOSTS" >> .env
+fi
+# Keep feeds the user said No to switched off after rewriting .env
+if [ -n "${OLD_DECLINED_FEEDS:-}" ]; then
+    while IFS= read -r DECLINED; do
+        DECLINED_KEY="${DECLINED#\# }"; DECLINED_KEY="${DECLINED_KEY%%:*}"
+        sed -i -E "/^ULTRAFEEDER_CONFIG=/ s#;(adsb|mlat),[^;]*${DECLINED_KEY//./\\.}[^;]*##g" .env
+        echo "$DECLINED" >> .env
+    done <<< "$OLD_DECLINED_FEEDS"
+fi
 
 echo -e "${GREEN}✓${NC}"
 
@@ -2272,9 +2350,9 @@ if [[ $REPLY =~ ^[Yy]$ ]]; then
     spin "Starting services" &
     SPIN_PID=$!
     if [ "$LOG_ENABLED" = "true" ] && [ -d "logger" ]; then
-        docker compose --profile logging up -d
+        docker compose --profile logging up -d --build
     else
-        docker compose up -d
+        docker compose up -d --build
     fi
     stop_spin
     echo -e "${GREEN}✓${NC} Services started"
