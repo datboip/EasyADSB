@@ -5,6 +5,22 @@ All notable changes to EasyADSB will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.5.1] - 2026-12-14
+
+### Added
+
+- **Ulster Radar feed**: EasyADSB now feeds [Ulster Radar](https://ulsterradar.com) (ADS-B + MLAT) through ultrafeeder, with its own card and live status on the dashboard. No account or key needed, and the MLAT privacy setting applies to it like the other feeds. Check your feed at https://ulsterradar.com/receivers. *Contributed by [@bf22](https://github.com/bf22) in [#4](https://github.com/datboip/EasyADSB/pull/4)*
+
+### Upgrading from 1.5.0
+
+Run `./setup.sh` and pick **Update** to get the new dashboard card. Existing installs keep their current `.env`, so two entries need adding by hand to start feeding Ulster Radar. Append this to the end of the `ULTRAFEEDER_CONFIG=` line in `.env`:
+
+```
+;adsb,feed.ulsterradar.com,30004,beast_reduce_plus_out;mlat,mlat.ulsterradar.com,31092
+```
+
+If you turned on the MLAT privacy option during setup, add `,--privacy` to the end of the mlat entry. Then run `docker compose up -d` to restart with the new feed.
+
 ## [1.5.0] - 2026-12-12
 
 Storage Update: far fewer writes to the SD card, and a way to keep a long flight history without filling the disk.

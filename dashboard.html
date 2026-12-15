@@ -22,7 +22,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>EasyADSB Dashboard v1.5.0</title>
+    <title>EasyADSB Dashboard v1.5.1</title>
     <!-- Leaflet CSS/JS for custom map -->
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
@@ -1899,6 +1899,7 @@
                         <span class="feed-status-pill" title="FlightRadar24" data-feed="fr24"><span class="status-dot-sm neutral"></span>FR24</span>
                         <span class="feed-status-pill" title="RadarBox does not report its upload status. Running means it is getting data from your receiver. Use My Station to check it on RadarBox." data-feed="radarbox"><span class="status-dot-sm neutral"></span>RB</span>
                         <span class="feed-status-pill" title="TheAirTraffic" data-feed="tat"><span class="status-dot-sm neutral"></span>TAT</span>
+                        <span class="feed-status-pill" title="Ulster Radar" data-feed="ulster"><span class="status-dot-sm neutral"></span>UR</span>
                         <span class="feed-status-pill" title="adsb.fi" data-feed="adsbfi"><span class="status-dot-sm neutral"></span>adsb.fi</span>
                         <span class="feed-status-pill" title="Planespotters" data-feed="planespotters"><span class="status-dot-sm neutral"></span>PS</span>
                     </span>
@@ -2058,6 +2059,27 @@
                                 <a href="https://theairtraffic.com/myip" target="_blank" class="card-link">My Stats</a>
                                 <a href="https://globe.theairtraffic.com" target="_blank" class="card-link secondary">Global Map</a>
                                 <button onclick="openTatMLATSync()" class="card-link secondary">MLAT Sync</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Ulster Radar -->
+                    <div class="card">
+                        <div class="card-header">
+                            <span class="card-title">
+                                <span class="service-icon">🧭</span>
+                                Ulster Radar
+                            </span>
+                            <span class="status-badge status-neutral" data-feed="ulster">
+                                <span class="status-dot"></span>
+                                Checking...
+                            </span>
+                        </div>
+                        <div class="card-content">
+                            Independent flight and ship tracking network.
+                            <div class="card-links">
+                                <a href="https://ulsterradar.com/receivers" target="_blank" class="card-link">Receivers</a>
+                                <a href="https://ulsterradar.com" target="_blank" class="card-link secondary">Live Map</a>
                             </div>
                         </div>
                     </div>
@@ -2818,7 +2840,7 @@
 
         <!-- Version Footer -->
         <div class="footer">
-            EasyADSB <span id="footer-version">v1.5.0</span> |
+            EasyADSB <span id="footer-version">v1.5.1</span> |
             <a href="https://github.com/datboip/easyadsb" target="_blank">⭐ GitHub</a> | 
             Built with <a href="https://github.com/sdr-enthusiasts/docker-adsb-ultrafeeder" target="_blank">ultrafeeder</a>
         </div>
@@ -3895,7 +3917,8 @@
             'in.adsb.lol': 'adsblol',
             'feed.adsb.fi': 'adsbfi',
             'feed.planespotters.net': 'planespotters',
-            'feed.theairtraffic.com': 'tat'
+            'feed.theairtraffic.com': 'tat',
+            'feed.ulsterradar.com': 'ulster'
         };
 
         async function checkFeeds() {
@@ -6463,7 +6486,7 @@
         // Check for updates
         async function checkForUpdates() {
             // Fetch current version from logger API
-            let CURRENT_VERSION = '1.5.0';
+            let CURRENT_VERSION = '1.5.1';
             try {
                 const sysResponse = await fetch(`http://${location.hostname}:${LOGGER_PORT}/api/system`);
                 if (sysResponse.ok) {
