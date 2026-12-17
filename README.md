@@ -1,6 +1,6 @@
 # EasyADSB
 
-**Your own flight logbook on a Raspberry Pi, feeding nine tracking networks at the same time.**
+**Your own flight logbook on a Raspberry Pi, feeding ten tracking networks at the same time.**
 
 One command. Every plane that flies over, saved on your Pi. A dashboard you'll actually want to look at.
 
@@ -8,7 +8,7 @@ One command. Every plane that flies over, saved on your Pi. A dashboard you'll a
 
 ## What It Does
 
-Most feeder setups send your data out and keep nothing. EasyADSB feeds **nine tracking networks** at once and also logs every aircraft you receive to a local database, so you get your own history, stats, leaderboard and replay on top of the live map.
+Most feeder setups send your data out and keep nothing. EasyADSB feeds **ten tracking networks** at once and also logs every aircraft you receive to a local database, so you get your own history, stats, leaderboard and replay on top of the live map.
 
 | Network | Type |
 |---------|------|
@@ -19,6 +19,7 @@ Most feeder setups send your data out and keep nothing. EasyADSB feeds **nine tr
 | RadarBox | Aviation data platform |
 | TheAirTraffic | Community flight tracking network |
 | Ulster Radar | Independent flight and ship tracking network |
+| PlaneTrack | Independent flight tracker, commercial with a free tier |
 | adsb.fi | Community run, unfiltered tracking |
 | Planespotters | Aircraft photos and fleet database |
 | tar1090 | Your own local map |
