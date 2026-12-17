@@ -122,7 +122,8 @@ if [ -f ".env" ] && grep -q ',31090,39008' .env; then
 fi
 
 # Offer community feeds that older installs are missing (adsb.fi and Planespotters
-# from 1.2.1, TheAirTraffic from 1.4.x, Ulster Radar from 1.5.1). Asks once per feed.
+# from 1.2.1, TheAirTraffic from 1.4.x, Ulster Radar from 1.5.1, PlaneTrack after 1.5.1).
+# Asks once per feed.
 if [ -f ".env" ] && grep -q '^ULTRAFEEDER_CONFIG=' .env; then
     if [ ! -w ".env" ]; then
         echo -e "${YELLOW}⚠${NC} Can't write to .env, so no new feeds were offered. Run ./setup.sh without sudo."
@@ -141,7 +142,8 @@ if [ -f ".env" ] && grep -q '^ULTRAFEEDER_CONFIG=' .env; then
             "adsb.fi|feed.adsb.fi|adsb,feed.adsb.fi,30004,beast_reduce_plus_out;mlat,feed.adsb.fi,31090" \
             "Planespotters|planespotters.net|adsb,feed.planespotters.net,30004,beast_reduce_plus_out;mlat,mlat.planespotters.net,31090" \
             "TheAirTraffic|theairtraffic.com|adsb,feed.theairtraffic.com,30004,beast_reduce_plus_out;mlat,feed.theairtraffic.com,31090" \
-            "Ulster Radar|ulsterradar.com|adsb,feed.ulsterradar.com,30004,beast_reduce_plus_out;mlat,mlat.ulsterradar.com,31092"; do
+            "Ulster Radar|ulsterradar.com|adsb,feed.ulsterradar.com,30004,beast_reduce_plus_out;mlat,mlat.ulsterradar.com,31092" \
+            "PlaneTrack|planetrack.ai|adsb,feed.planetrack.ai,30004,beast_reduce_plus_out;mlat,feed.planetrack.ai,31090"; do
             FEED_NAME="${FEED%%|*}"; FEED_REST="${FEED#*|}"
             FEED_KEY="${FEED_REST%%|*}"; FEED_ENTRIES="${FEED_REST#*|}"
             # Already fed, or already answered
@@ -2247,7 +2249,7 @@ RADARBOX_KEY=$RADARBOX_KEY
 RADARBOX_SERIAL=$RADARBOX_SERIAL
 PIAWARE_FEEDER_ID=$PIAWARE_FEEDER_ID
 
-ULTRAFEEDER_CONFIG=adsb,feed.adsbexchange.com,30004,beast_reduce_plus_out,uuid=${ADSBX_UUID};adsb,in.adsb.lol,30004,beast_reduce_plus_out;adsb,feed.adsb.fi,30004,beast_reduce_plus_out;adsb,feed.planespotters.net,30004,beast_reduce_plus_out;adsb,feed.theairtraffic.com,30004,beast_reduce_plus_out;adsb,feed.ulsterradar.com,30004,beast_reduce_plus_out;mlat,feed.adsbexchange.com,31090,uuid=${ADSBX_UUID}${MLAT_OPTS};mlat,in.adsb.lol,31090,uuid=${MULTIFEEDER_UUID}${MLAT_OPTS};mlat,feed.adsb.fi,31090${MLAT_OPTS};mlat,mlat.planespotters.net,31090${MLAT_OPTS};mlat,feed.theairtraffic.com,31090${MLAT_OPTS};mlat,mlat.ulsterradar.com,31092${MLAT_OPTS}
+ULTRAFEEDER_CONFIG=adsb,feed.adsbexchange.com,30004,beast_reduce_plus_out,uuid=${ADSBX_UUID};adsb,in.adsb.lol,30004,beast_reduce_plus_out;adsb,feed.adsb.fi,30004,beast_reduce_plus_out;adsb,feed.planespotters.net,30004,beast_reduce_plus_out;adsb,feed.theairtraffic.com,30004,beast_reduce_plus_out;adsb,feed.ulsterradar.com,30004,beast_reduce_plus_out;adsb,feed.planetrack.ai,30004,beast_reduce_plus_out;mlat,feed.adsbexchange.com,31090,uuid=${ADSBX_UUID}${MLAT_OPTS};mlat,in.adsb.lol,31090,uuid=${MULTIFEEDER_UUID}${MLAT_OPTS};mlat,feed.adsb.fi,31090${MLAT_OPTS};mlat,mlat.planespotters.net,31090${MLAT_OPTS};mlat,feed.theairtraffic.com,31090${MLAT_OPTS};mlat,mlat.ulsterradar.com,31092${MLAT_OPTS};mlat,feed.planetrack.ai,31090${MLAT_OPTS}
 
 # Port Configuration
 DASHBOARD_PORT=$DASHBOARD_PORT
@@ -2442,6 +2444,7 @@ JSEOF
     echo "    • https://flightaware.com/adsb/stats/"
     echo "    • https://theairtraffic.com/myip"
     echo "    • https://ulsterradar.com/receivers"
+    echo "    • https://planetrack.ai/myip"
     echo ""
     echo "  📊 Check if everything is working:"
     echo "    docker compose ps"
